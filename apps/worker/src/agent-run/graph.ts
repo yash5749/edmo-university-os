@@ -528,13 +528,13 @@ export function createAgentRunGraph(deps: GraphDependencies) {
   };
 
   return new StateGraph(GraphState)
-    .addNode('plan', plan)
+    .addNode('build_plan', plan)
     .addNode('execute_reads', executeReads)
     .addNode('approval_gate', approvalGate)
     .addNode('create_draft', createDraft)
     .addNode('finish', finish)
-    .addEdge(START, 'plan')
-    .addEdge('plan', 'execute_reads')
+    .addEdge(START, 'build_plan')
+    .addEdge('build_plan', 'execute_reads')
     .addEdge('execute_reads', 'approval_gate')
     .addConditionalEdges('approval_gate', (state) => state.approved ? 'create_draft' : 'finish', {
       create_draft: 'create_draft',
