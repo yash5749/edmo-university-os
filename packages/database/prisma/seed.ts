@@ -1,0 +1,183 @@
+import dotenv from 'dotenv';
+import { resolve } from 'node:path';
+import { createPrismaAdapter, PrismaClient } from '../src/index.js';
+
+dotenv.config({ path: resolve(process.cwd(), '../../.env') });
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error('DATABASE_URL is required to seed Northstar University.');
+const prisma = new PrismaClient({ adapter: createPrismaAdapter(connectionString) });
+
+async function main(): Promise<void> {
+  const institution = await prisma.institution.upsert({
+    where: { slug: 'northstar-university' },
+    update: { name: 'Northstar University', status: 'ACTIVE' },
+    create: { slug: 'northstar-university', name: 'Northstar University', countryCode: 'US', timezone: 'America/Chicago', baseCurrency: 'USD' },
+  });
+
+  const people = [
+    { email: 'admin@northstar.example', displayName: 'Northstar Admin', role: 'INSTITUTION_ADMIN' as const },
+    { email: 'marketing@northstar.example', displayName: 'Marketing Manager', role: 'MARKETING_MANAGER' as const },
+    { email: 'admissions@northstar.example', displayName: 'Admissions Reviewer', role: 'ADMISSIONS_REVIEWER' as const },
+  ];
+  const memberships = [];
+  for (const person of people) {
+    const emailNormalized = person.email.toLowerCase();
+    const user = await prisma.user.upsert({
+      where: { emailNormalized },
+      update: { displayName: person.displayName },
+      create: { email: person.email, emailNormalized, displayName: person.displayName },
+    });
+    memberships.push(await prisma.institutionMembership.upsert({
+      where: { institutionId_userId: { institutionId: institution.id, userId: user.id } },
+      update: { role: person.role, status: 'ACTIVE' },
+      create: { institutionId: institution.id, userId: user.id, role: person.role, status: 'ACTIVE', joinedAt: new Date('2026-12-10T00:00:00Z') },
+    }));
+  }
+
+  const programSpecs = [
+    { code: 'BS-CS', name: 'Bachelor of Science in Computer Science', degreeLevel: 'BACHELOR' as const, department: 'School of Computing' },
+    { code: 'BS-DS', name: 'Bachelor of Science in Data Science', degreeLevel: 'BACHELOR' as const, department: 'School of Computing' },
+    { code: 'BBA', name: 'Bachelor of Business Administration', degreeLevel: 'BACHELOR' as const, department: 'School of Business' },
+  ];
+  const programs = [];
+  for (const spec of programSpecs) {
+    programs.push(await prisma.academicProgram.upsert({
+      where: { institutionId_code: { institutionId: institution.id, code: spec.code } },
+      update: { ...spec, status: 'ACTIVE' },
+      create: { institutionId: institution.id, ...spec, status: 'ACTIVE', description: 'Fictional prototype program; requirements are illustrative.' },
+    }));
+  }
+
+  const cycle = await prisma.admissionCycle.upsert({
+    where: { institutionId_year_term: { institutionId: institution.id, year: 2027, term: 'FALL' } },
+    update: { name: 'Fall 2027', status: 'OPEN' },
+    create: { institutionId: institution.id, name: 'Fall 2027', year: 2027, term: 'FALL', status: 'OPEN', applicationOpensAt: new Date('2026-09-01T00:00:00Z'), applicationClosesAt: new Date('2027-01-15T23:59:59Z'), classesBeginAt: new Date('2027-08-23T00:00:00Z') },
+  });
+
+  const offerings = [];
+  for (const program of programs) {
+    offerings.push(await prisma.programOffering.upsert({
+      where: { institutionId_programId_admissionCycleId: { institutionId: institution.id, programId: program.id, admissionCycleId: cycle.id } },
+      update: { status: 'OPEN', applicationFee: '50.00', currency: 'USD' },
+      create: { institutionId: institution.id, programId: program.id, admissionCycleId: cycle.id, status: 'OPEN', applicationFee: '50.00', currency: 'USD', applicationDeadlineAt: new Date('2027-01-15T23:59:59Z') },
+    }));
+  }
+
+  for (const requirement of [
+    { code: 'TRANSCRIPT', name: 'High school transcript', requirementType: 'HIGH_SCHOOL_TRANSCRIPT' as const, displayOrder: 1 },
+    { code: 'ESSAY', name: 'Personal statement', requirementType: 'PERSONAL_STATEMENT' as const, displayOrder: 2 },
+    { code: 'RECOMMENDATION', name: 'Recommendation letter', requirementType: 'RECOMMENDATION' as const, displayOrder: 3 },
+  ]) {
+    await prisma.programRequirement.upsert({
+      where: { institutionId_programOfferingId_code: { institutionId: institution.id, programOfferingId: offerings[0].id, code: requirement.code } },
+      update: { name: requirement.name, requirementType: requirement.requirementType, isRequired: true, displayOrder: requirement.displayOrder },
+      create: { institutionId: institution.id, programOfferingId: offerings[0].id, ...requirement, isRequired: true, description: 'Illustrative sample; consult official university policy.' },
+    });
+  }
+
+  const prospectSpecs = [
+    { email: 'alex.johnson@example.test', firstName: 'Alex', lastName: 'Johnson', source: 'WEBSITE' as const, stage: 'APPLICANT' as const, city: 'Austin', stateProvince: 'Texas', ownerMembershipId: memberships[2].id },
+    { email: 'morgan.rivera@example.test', firstName: 'Morgan', lastName: 'Rivera', source: 'EVENT' as const, stage: 'ADMITTED' as const, city: 'Denver', stateProvince: 'Colorado', ownerMembershipId: memberships[2].id },
+    { email: 'taylor.chen@example.test', firstName: 'Taylor', lastName: 'Chen', source: 'SOCIAL_MEDIA' as const, stage: 'INQUIRY' as const, city: 'Seattle', stateProvince: 'Washington', ownerMembershipId: memberships[1].id },
+  ];
+  const prospects = [];
+  for (const p of prospectSpecs) {
+    const emailNormalized = p.email.toLowerCase();
+    prospects.push(await prisma.prospect.upsert({
+      where: { institutionId_emailNormalized: { institutionId: institution.id, emailNormalized } },
+      update: { firstName: p.firstName, lastName: p.lastName, stage: p.stage, source: p.source, ownerMembershipId: p.ownerMembershipId },
+      create: { institutionId: institution.id, email: p.email, emailNormalized, firstName: p.firstName, lastName: p.lastName, source: p.source, stage: p.stage, city: p.city, stateProvince: p.stateProvince, countryCode: 'US', ownerMembershipId: p.ownerMembershipId },
+    }));
+  }
+
+  const segment = await prisma.audienceSegment.upsert({
+    where: { institutionId_code: { institutionId: institution.id, code: 'CS_FALL_2027_INTERESTED' } },
+    update: { name: 'Fall 2027 Computer Science prospects' },
+    create: { institutionId: institution.id, code: 'CS_FALL_2027_INTERESTED', name: 'Fall 2027 Computer Science prospects', description: 'Synthetic segment only.', definition: { programCode: 'BS-CS', admissionCycle: 'Fall 2027', stages: ['NEW', 'INQUIRY', 'ENGAGED'] }, createdByMembershipId: memberships[1].id },
+  });
+
+  const campaign = await prisma.campaign.upsert({
+    where: { institutionId_code: { institutionId: institution.id, code: 'FALL_2027_CS_AWARENESS' } },
+    update: { status: 'DRAFT', audienceSegmentId: segment.id },
+    create: { institutionId: institution.id, code: 'FALL_2027_CS_AWARENESS', name: 'Fall 2027 Computer Science awareness', objective: 'Introduce a fictional Computer Science program.', campaignType: 'PROGRAM_AWARENESS', primaryChannel: 'EMAIL', status: 'DRAFT', audienceSegmentId: segment.id, budgetAmount: '15000.00', budgetCurrency: 'USD', createdByMembershipId: memberships[1].id },
+  });
+
+  for (const prospect of [prospects[0], prospects[2]]) {
+    await prisma.campaignAudienceMember.upsert({
+      where: { institutionId_campaignId_prospectId: { institutionId: institution.id, campaignId: campaign.id, prospectId: prospect.id } },
+      update: { status: 'SELECTED' },
+      create: { institutionId: institution.id, campaignId: campaign.id, prospectId: prospect.id, status: 'SELECTED' },
+    });
+  }
+  await prisma.campaignMessage.upsert({
+    where: { institutionId_campaignId_variantCode: { institutionId: institution.id, campaignId: campaign.id, variantCode: 'WELCOME_A' } },
+    update: { status: 'DRAFT' },
+    create: { institutionId: institution.id, campaignId: campaign.id, variantCode: 'WELCOME_A', channel: 'EMAIL', status: 'DRAFT', subject: 'Explore Computer Science at Northstar', bodyText: 'Synthetic campaign content for a fictional university.' },
+  });
+
+  for (const consent of [
+    { prospectId: prospects[2].id, eventKey: 'seed:taylor:email:marketing:granted', purpose: 'MARKETING' as const, status: 'GRANTED' as const },
+    { prospectId: prospects[0].id, eventKey: 'seed:alex:email:admissions:granted', purpose: 'ADMISSIONS_UPDATES' as const, status: 'GRANTED' as const },
+    { prospectId: prospects[1].id, eventKey: 'seed:morgan:email:marketing:revoked', purpose: 'MARKETING' as const, status: 'REVOKED' as const },
+  ]) {
+    await prisma.consentRecord.upsert({
+      where: { institutionId_eventKey: { institutionId: institution.id, eventKey: consent.eventKey } },
+      update: { status: consent.status },
+      create: { institutionId: institution.id, prospectId: consent.prospectId, channel: 'EMAIL', purpose: consent.purpose, status: consent.status, source: 'DEMO_SEED', noticeVersion: 'demo-v1', eventKey: consent.eventKey, evidenceRef: 'synthetic-seed-record' },
+    });
+  }
+
+  const applicant = await prisma.application.upsert({
+    where: { institutionId_applicationNumber: { institutionId: institution.id, applicationNumber: 'NSU-2027-0001' } },
+    update: { status: 'AWAITING_DOCUMENTS' },
+    create: { institutionId: institution.id, applicationNumber: 'NSU-2027-0001', prospectId: prospects[0].id, programOfferingId: offerings[0].id, source: 'UNIVERSITY_PORTAL', status: 'AWAITING_DOCUMENTS', submittedAt: new Date('2026-12-01T10:00:00Z') },
+  });
+  for (const item of [
+    { requirementCode: 'TRANSCRIPT', requirementName: 'High school transcript', requirementType: 'HIGH_SCHOOL_TRANSCRIPT' as const, status: 'RECEIVED' as const },
+    { requirementCode: 'ESSAY', requirementName: 'Personal statement', requirementType: 'PERSONAL_STATEMENT' as const, status: 'MISSING' as const },
+    { requirementCode: 'RECOMMENDATION', requirementName: 'Recommendation letter', requirementType: 'RECOMMENDATION' as const, status: 'MISSING' as const },
+  ]) {
+    await prisma.applicationChecklistItem.upsert({
+      where: { institutionId_applicationId_requirementCode: { institutionId: institution.id, applicationId: applicant.id, requirementCode: item.requirementCode } },
+      update: { status: item.status },
+      create: { institutionId: institution.id, applicationId: applicant.id, ...item },
+    });
+  }
+  await prisma.applicationReview.upsert({
+    where: { institutionId_applicationId_roundNumber: { institutionId: institution.id, applicationId: applicant.id, roundNumber: 1 } },
+    update: { status: 'QUEUED' },
+    create: { institutionId: institution.id, applicationId: applicant.id, roundNumber: 1, status: 'QUEUED' },
+  });
+
+  const admitted = await prisma.application.upsert({
+    where: { institutionId_applicationNumber: { institutionId: institution.id, applicationNumber: 'NSU-2027-0002' } },
+    update: { status: 'ACCEPTED' },
+    create: { institutionId: institution.id, applicationNumber: 'NSU-2027-0002', prospectId: prospects[1].id, programOfferingId: offerings[0].id, status: 'ACCEPTED', submittedAt: new Date('2026-10-20T10:00:00Z') },
+  });
+  await prisma.applicationDecision.upsert({
+    where: { institutionId_applicationId_sequence: { institutionId: institution.id, applicationId: admitted.id, sequence: 1 } },
+    update: { decision: 'ACCEPTED' },
+    create: { institutionId: institution.id, applicationId: admitted.id, sequence: 1, decision: 'ACCEPTED', rationale: 'Synthetic decision record only.', decisionReference: 'NSU-DECISION-2027-0002-01', decidedByMembershipId: memberships[2].id, decidedAt: new Date('2026-11-20T15:00:00Z') },
+  });
+  const enrollment = await prisma.enrollment.upsert({
+    where: { institutionId_applicationId: { institutionId: institution.id, applicationId: admitted.id } },
+    update: { status: 'DEPOSIT_PENDING' },
+    create: { institutionId: institution.id, applicationId: admitted.id, status: 'DEPOSIT_PENDING', depositAmount: '250.00', depositCurrency: 'USD', depositDueAt: new Date('2027-01-05T23:59:59Z') },
+  });
+  for (const task of [
+    { code: 'DEPOSIT', title: 'Submit enrollment deposit', dueAt: new Date('2027-01-05T23:59:59Z') },
+    { code: 'FINAL_TRANSCRIPT', title: 'Submit final transcript', dueAt: new Date('2027-07-15T23:59:59Z') },
+    { code: 'ORIENTATION', title: 'Register for orientation', dueAt: new Date('2027-07-30T23:59:59Z') },
+  ]) {
+    await prisma.enrollmentTask.upsert({
+      where: { institutionId_enrollmentId_code: { institutionId: institution.id, enrollmentId: enrollment.id, code: task.code } },
+      update: { title: task.title, dueAt: task.dueAt },
+      create: { institutionId: institution.id, enrollmentId: enrollment.id, ...task },
+    });
+  }
+  console.info('Northstar University demo seed is ready.', { institutionId: institution.id, programs: programs.length, prospects: prospects.length });
+}
+
+main()
+  .catch((error: unknown) => { console.error('Seed failed:', error); process.exitCode = 1; })
+  .finally(async () => { await prisma.$disconnect(); });

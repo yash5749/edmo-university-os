@@ -1,0 +1,499 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum InstitutionStatus { ACTIVE SUSPENDED ARCHIVED }
+enum MembershipRole { PLATFORM_ADMIN INSTITUTION_ADMIN MARKETING_MANAGER ADMISSIONS_OFFICER ADMISSIONS_REVIEWER ENROLLMENT_MANAGER COUNSELOR }
+enum MembershipStatus { INVITED ACTIVE SUSPENDED }
+enum ProgramStatus { DRAFT ACTIVE INACTIVE }
+enum DegreeLevel { CERTIFICATE ASSOCIATE BACHELOR MASTER DOCTORATE OTHER }
+enum AdmissionTerm { FALL SPRING SUMMER WINTER ROLLING }
+enum AdmissionCycleStatus { PLANNING OPEN CLOSED ARCHIVED }
+enum OfferingStatus { DRAFT OPEN CLOSED ARCHIVED }
+enum RequirementType { HIGH_SCHOOL_TRANSCRIPT COLLEGE_TRANSCRIPT TEST_SCORE PERSONAL_STATEMENT RECOMMENDATION RESUME ENGLISH_PROFICIENCY PORTFOLIO OTHER }
+enum ProspectStage { NEW INQUIRY ENGAGED APPLICANT ADMITTED DEPOSITED ENROLLED CLOSED }
+enum LeadSource { WEBSITE ORGANIC_SEARCH PAID_SEARCH SOCIAL_MEDIA REFERRAL EVENT HIGH_SCHOOL_COUNSELOR EDUCATION_AGENT COMMON_APP IMPORT OTHER }
+enum ConsentChannel { EMAIL SMS PHONE DIRECT_MAIL }
+enum ConsentPurpose { MARKETING ADMISSIONS_UPDATES EVENT_UPDATES ENROLLMENT_UPDATES }
+enum ConsentStatus { GRANTED DENIED REVOKED }
+enum InteractionChannel { EMAIL SMS PHONE WEB_CHAT EVENT IN_PERSON OTHER }
+enum InteractionDirection { INBOUND OUTBOUND INTERNAL }
+enum CampaignType { PROGRAM_AWARENESS LEAD_NURTURE EVENT_PROMOTION APPLICATION_CONVERSION YIELD OTHER }
+enum CampaignChannel { EMAIL SMS SOCIAL SEARCH DIRECT_MAIL EVENT MULTI_CHANNEL }
+enum CampaignStatus { DRAFT PLANNED PENDING_APPROVAL APPROVED SCHEDULED ACTIVE PAUSED COMPLETED CANCELLED }
+enum AudienceMemberStatus { SELECTED SUPPRESSED CONTACTED FAILED }
+enum MessageStatus { DRAFT APPROVED SCHEDULED SENT ARCHIVED }
+enum CampaignEventType { SENT DELIVERED OPENED CLICKED BOUNCED UNSUBSCRIBED CONVERTED FAILED }
+enum ApplicationSource { UNIVERSITY_PORTAL COMMON_APP TRANSFER_PORTAL MANUAL OTHER }
+enum ApplicationStatus { DRAFT SUBMITTED AWAITING_DOCUMENTS READY_FOR_REVIEW UNDER_REVIEW DECISION_PENDING ACCEPTED REJECTED WAITLISTED DEFERRED WITHDRAWN ENROLLED }
+enum ChecklistStatus { MISSING RECEIVED IN_REVIEW VERIFIED REJECTED WAIVED }
+enum DocumentType { HIGH_SCHOOL_TRANSCRIPT COLLEGE_TRANSCRIPT TEST_SCORE PERSONAL_STATEMENT RECOMMENDATION RESUME ENGLISH_PROFICIENCY PORTFOLIO IDENTITY OTHER }
+enum DocumentStatus { UPLOADED PROCESSING EXTRACTED NEEDS_REVIEW VERIFIED REJECTED }
+enum ExtractionStatus { SUCCEEDED PARTIAL FAILED }
+enum ReviewStatus { QUEUED IN_PROGRESS COMPLETED RETURNED }
+enum DecisionType { ACCEPTED REJECTED WAITLISTED DEFERRED }
+enum EnrollmentStatus { OFFERED OFFER_ACCEPTED DEPOSIT_PENDING DEPOSIT_PAID ENROLLED CANCELLED }
+enum EnrollmentTaskStatus { PENDING IN_PROGRESS COMPLETED WAIVED }
+
+model Institution {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique @db.VarChar(80)
+  name String @db.VarChar(200)
+  countryCode String @default("US") @db.VarChar(2)
+  timezone String @default("America/Chicago") @db.VarChar(80)
+  baseCurrency String @default("USD") @db.VarChar(3)
+  status InstitutionStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  memberships InstitutionMembership[]
+  programs AcademicProgram[]
+  cycles AdmissionCycle[]
+  prospects Prospect[]
+  segments AudienceSegment[]
+  campaigns Campaign[]
+  @@map("institutions")
+}
+
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @db.VarChar(320)
+  emailNormalized String @unique @db.VarChar(320)
+  displayName String @db.VarChar(160)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  memberships InstitutionMembership[]
+  @@map("users")
+}
+
+model InstitutionMembership {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  userId String @db.Uuid
+  role MembershipRole
+  status MembershipStatus @default(ACTIVE)
+  joinedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownedProspects Prospect[] @relation("ProspectOwner")
+  createdSegments AudienceSegment[] @relation("SegmentCreator")
+  createdCampaigns Campaign[] @relation("CampaignCreator")
+  decisionsMade ApplicationDecision[] @relation("DecisionMaker")
+  @@unique([institutionId, userId])
+  @@unique([institutionId, id])
+  @@index([institutionId, role, status])
+  @@map("institution_memberships")
+}
+
+model AcademicProgram {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  code String @db.VarChar(40)
+  name String @db.VarChar(180)
+  degreeLevel DegreeLevel
+  department String? @db.VarChar(160)
+  description String? @db.Text
+  status ProgramStatus @default(DRAFT)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  offerings ProgramOffering[]
+  @@unique([institutionId, code])
+  @@unique([institutionId, id])
+  @@index([institutionId, status])
+  @@map("academic_programs")
+}
+
+model AdmissionCycle {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  name String @db.VarChar(100)
+  year Int
+  term AdmissionTerm
+  applicationOpensAt DateTime? @db.Timestamptz(6)
+  applicationClosesAt DateTime? @db.Timestamptz(6)
+  classesBeginAt DateTime? @db.Timestamptz(6)
+  status AdmissionCycleStatus @default(PLANNING)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  offerings ProgramOffering[]
+  @@unique([institutionId, year, term])
+  @@unique([institutionId, id])
+  @@index([institutionId, status])
+  @@map("admission_cycles")
+}
+
+model ProgramOffering {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  programId String @db.Uuid
+  admissionCycleId String @db.Uuid
+  applicationOpensAt DateTime? @db.Timestamptz(6)
+  applicationDeadlineAt DateTime? @db.Timestamptz(6)
+  applicationFee Decimal? @db.Decimal(12, 2)
+  currency String @default("USD") @db.VarChar(3)
+  status OfferingStatus @default(DRAFT)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  program AcademicProgram @relation(fields: [institutionId, programId], references: [institutionId, id], onDelete: Restrict)
+  cycle AdmissionCycle @relation(fields: [institutionId, admissionCycleId], references: [institutionId, id], onDelete: Restrict)
+  requirements ProgramRequirement[]
+  applications Application[]
+  @@unique([institutionId, programId, admissionCycleId])
+  @@unique([institutionId, id])
+  @@index([institutionId, admissionCycleId, status])
+  @@map("program_offerings")
+}
+
+model ProgramRequirement {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  programOfferingId String @db.Uuid
+  code String @db.VarChar(60)
+  name String @db.VarChar(180)
+  description String? @db.Text
+  requirementType RequirementType
+  isRequired Boolean @default(true)
+  displayOrder Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  offering ProgramOffering @relation(fields: [institutionId, programOfferingId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, programOfferingId, code])
+  @@unique([institutionId, id])
+  @@map("program_requirements")
+}
+
+model Prospect {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  firstName String @db.VarChar(100)
+  lastName String @db.VarChar(100)
+  email String @db.VarChar(320)
+  emailNormalized String @db.VarChar(320)
+  phone String? @db.VarChar(40)
+  countryCode String? @db.VarChar(2)
+  stateProvince String? @db.VarChar(100)
+  city String? @db.VarChar(100)
+  source LeadSource @default(OTHER)
+  sourceDetail String? @db.VarChar(240)
+  stage ProspectStage @default(NEW)
+  ownerMembershipId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  owner InstitutionMembership @relation("ProspectOwner", fields: [institutionId, ownerMembershipId], references: [institutionId, id], onDelete: Restrict)
+  consents ConsentRecord[]
+  interactions Interaction[]
+  audienceMembers CampaignAudienceMember[]
+  campaignEvents CampaignEvent[]
+  applications Application[]
+  @@unique([institutionId, emailNormalized])
+  @@unique([institutionId, id])
+  @@index([institutionId, stage, createdAt])
+  @@index([institutionId, source, createdAt])
+  @@map("prospects")
+}
+
+model ConsentRecord {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  prospectId String @db.Uuid
+  channel ConsentChannel
+  purpose ConsentPurpose
+  status ConsentStatus
+  source String @db.VarChar(80)
+  noticeVersion String? @db.VarChar(80)
+  eventKey String @db.VarChar(160)
+  evidenceRef String? @db.VarChar(500)
+  capturedAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, eventKey])
+  @@index([institutionId, prospectId, channel, purpose, capturedAt])
+  @@map("consent_records")
+}
+
+model Interaction {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  prospectId String @db.Uuid
+  eventKey String @db.VarChar(180)
+  channel InteractionChannel
+  direction InteractionDirection
+  subject String? @db.VarChar(240)
+  summary String @db.Text
+  occurredAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, eventKey])
+  @@index([institutionId, prospectId, occurredAt])
+  @@map("interactions")
+}
+
+model AudienceSegment {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  code String @db.VarChar(80)
+  name String @db.VarChar(160)
+  description String? @db.Text
+  definition Json
+  createdByMembershipId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  creator InstitutionMembership @relation("SegmentCreator", fields: [institutionId, createdByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  campaigns Campaign[]
+  @@unique([institutionId, code])
+  @@unique([institutionId, id])
+  @@map("audience_segments")
+}
+
+model Campaign {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  code String @db.VarChar(80)
+  name String @db.VarChar(180)
+  objective String @db.Text
+  campaignType CampaignType
+  primaryChannel CampaignChannel
+  status CampaignStatus @default(DRAFT)
+  audienceSegmentId String @db.Uuid
+  budgetAmount Decimal? @db.Decimal(12, 2)
+  budgetCurrency String? @db.VarChar(3)
+  startsAt DateTime? @db.Timestamptz(6)
+  endsAt DateTime? @db.Timestamptz(6)
+  createdByMembershipId String @db.Uuid
+  approvedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  segment AudienceSegment @relation(fields: [institutionId, audienceSegmentId], references: [institutionId, id], onDelete: Restrict)
+  creator InstitutionMembership @relation("CampaignCreator", fields: [institutionId, createdByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  audienceMembers CampaignAudienceMember[]
+  messages CampaignMessage[]
+  events CampaignEvent[]
+  @@unique([institutionId, code])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, startsAt])
+  @@map("campaigns")
+}
+
+model CampaignAudienceMember {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  campaignId String @db.Uuid
+  prospectId String @db.Uuid
+  status AudienceMemberStatus @default(SELECTED)
+  selectedAt DateTime @default(now()) @db.Timestamptz(6)
+  contactedAt DateTime? @db.Timestamptz(6)
+  campaign Campaign @relation(fields: [institutionId, campaignId], references: [institutionId, id], onDelete: Cascade)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, campaignId, prospectId])
+  @@unique([institutionId, id])
+  @@map("campaign_audience_members")
+}
+
+model CampaignMessage {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  campaignId String @db.Uuid
+  variantCode String @db.VarChar(40)
+  channel CampaignChannel
+  status MessageStatus @default(DRAFT)
+  subject String? @db.VarChar(240)
+  bodyText String? @db.Text
+  bodyHtml String? @db.Text
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  campaign Campaign @relation(fields: [institutionId, campaignId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, campaignId, variantCode])
+  @@unique([institutionId, id])
+  @@map("campaign_messages")
+}
+
+model CampaignEvent {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  campaignId String @db.Uuid
+  prospectId String @db.Uuid
+  eventKey String @db.VarChar(180)
+  eventType CampaignEventType
+  channel CampaignChannel?
+  metadata Json?
+  occurredAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  campaign Campaign @relation(fields: [institutionId, campaignId], references: [institutionId, id], onDelete: Cascade)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, eventKey])
+  @@index([institutionId, campaignId, eventType, occurredAt])
+  @@map("campaign_events")
+}
+
+model Application {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationNumber String @db.VarChar(60)
+  prospectId String @db.Uuid
+  programOfferingId String @db.Uuid
+  source ApplicationSource @default(UNIVERSITY_PORTAL)
+  attemptNumber Int @default(1)
+  status ApplicationStatus @default(DRAFT)
+  startedAt DateTime @default(now()) @db.Timestamptz(6)
+  submittedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Restrict)
+  offering ProgramOffering @relation(fields: [institutionId, programOfferingId], references: [institutionId, id], onDelete: Restrict)
+  checklistItems ApplicationChecklistItem[]
+  documents ApplicationDocument[]
+  reviews ApplicationReview[]
+  decisions ApplicationDecision[]
+  enrollment Enrollment?
+  @@unique([institutionId, applicationNumber])
+  @@unique([institutionId, prospectId, programOfferingId, attemptNumber])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, createdAt])
+  @@map("applications")
+}
+
+model ApplicationChecklistItem {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationId String @db.Uuid
+  requirementCode String @db.VarChar(60)
+  requirementName String @db.VarChar(180)
+  requirementType RequirementType
+  isRequired Boolean @default(true)
+  status ChecklistStatus @default(MISSING)
+  receivedDocumentId String? @db.Uuid
+  verifiedAt DateTime? @db.Timestamptz(6)
+  notes String? @db.Text
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, applicationId, requirementCode])
+  @@unique([institutionId, id])
+  @@map("application_checklist_items")
+}
+
+model ApplicationDocument {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationId String @db.Uuid
+  documentType DocumentType
+  originalFileName String @db.VarChar(255)
+  contentType String @db.VarChar(160)
+  sizeBytes BigInt
+  storageProvider String @db.VarChar(40)
+  storageKey String @db.VarChar(500)
+  checksumSha256 String? @db.VarChar(64)
+  status DocumentStatus @default(UPLOADED)
+  uploadedAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Cascade)
+  extractions DocumentExtraction[]
+  @@unique([institutionId, storageKey])
+  @@unique([institutionId, id])
+  @@index([institutionId, applicationId, status])
+  @@map("application_documents")
+}
+
+model DocumentExtraction {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationDocumentId String @db.Uuid
+  extractionVersion Int @default(1)
+  status ExtractionStatus
+  provider String @db.VarChar(40)
+  model String @db.VarChar(120)
+  confidence Decimal? @db.Decimal(5, 4)
+  extractedData Json
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  document ApplicationDocument @relation(fields: [institutionId, applicationDocumentId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, applicationDocumentId, extractionVersion])
+  @@map("document_extractions")
+}
+
+model ApplicationReview {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationId String @db.Uuid
+  roundNumber Int @default(1)
+  status ReviewStatus @default(QUEUED)
+  assignedToMembershipId String? @db.Uuid
+  reviewerSummary String? @db.Text
+  reviewerNotes String? @db.Text
+  assignedAt DateTime? @db.Timestamptz(6)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, applicationId, roundNumber])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, createdAt])
+  @@map("application_reviews")
+}
+
+model ApplicationDecision {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationId String @db.Uuid
+  sequence Int @default(1)
+  decision DecisionType
+  rationale String? @db.Text
+  decisionReference String @db.VarChar(120)
+  decidedByMembershipId String @db.Uuid
+  decidedAt DateTime @default(now()) @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Restrict)
+  decidedBy InstitutionMembership @relation("DecisionMaker", fields: [institutionId, decidedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, applicationId, sequence])
+  @@unique([institutionId, decisionReference])
+  @@map("application_decisions")
+}
+
+model Enrollment {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  applicationId String @db.Uuid
+  status EnrollmentStatus @default(OFFERED)
+  depositAmount Decimal? @db.Decimal(12, 2)
+  depositCurrency String? @db.VarChar(3)
+  depositDueAt DateTime? @db.Timestamptz(6)
+  depositPaidAt DateTime? @db.Timestamptz(6)
+  enrolledAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Restrict)
+  tasks EnrollmentTask[]
+  @@unique([institutionId, applicationId])
+  @@unique([institutionId, id])
+  @@map("enrollments")
+}
+
+model EnrollmentTask {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  enrollmentId String @db.Uuid
+  code String @db.VarChar(60)
+  title String @db.VarChar(180)
+  description String? @db.Text
+  status EnrollmentTaskStatus @default(PENDING)
+  dueAt DateTime? @db.Timestamptz(6)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  enrollment Enrollment @relation(fields: [institutionId, enrollmentId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, enrollmentId, code])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, dueAt])
+  @@map("enrollment_tasks")
+}

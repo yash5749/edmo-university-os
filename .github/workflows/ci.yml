@@ -27,28 +27,25 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://edmo:edmo_ci_password@localhost:5432/edmo_university_os?schema=public
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - name: Install dependencies and refresh stale workspace lock entries
+      - name: Install dependencies (update workspace lock entries)
         run: npm install --no-audit --no-fund
-      - name: Generate Prisma Client
-        run: npm run db:generate
-      - name: Validate Prisma schema
-        run: npm run db:validate
-      - name: Apply database migrations
-        run: npm run db:migrate:deploy
-      - name: Seed demo university twice (idempotency check)
+      - name: Validate and generate Prisma Client
+        run: |
+          npm run db:validate
+          npm run db:generate
+      - name: Create and apply initial migration in CI
+        run: npm run db:migrate:dev -- --name ci_initial_schema
+      - name: Seed twice to verify idempotency
         run: |
           npm run db:seed
           npm run db:seed
-      - name: Verify seeded domain records
+      - name: Verify synthetic university records
         run: npm run db:verify-seed
-      - name: Type-check workspaces
-        run: npm run typecheck
-      - name: Build workspaces
-        run: npm run build
+      - name: Type-check and build
+        run: |
+          npm run typecheck
+          npm run build
