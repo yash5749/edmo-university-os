@@ -24,7 +24,7 @@
     "db:seed": "npm --workspace @edmo/database run db:seed",
     "db:verify-seed": "npm --workspace @edmo/database run db:verify-seed",
     "build": "npm run build:runtime-packages && npm run build --workspace @edmo/api && npm run build --workspace @edmo/worker && npm run build --workspace @edmo/web",
-    "typecheck": "npm run db:generate && npm run build --workspace @edmo/database && npm run typecheck --workspace @edmo/shared && npm run typecheck --workspace @edmo/ai-provider && npm run typecheck --workspace @edmo/api && npm run typecheck --workspace @edmo/worker && npm run typecheck --workspace @edmo/web",
+    "typecheck": "npm run db:generate && npm run build --workspace @edmo/database && npm run build --workspace @edmo/shared && npm run build --workspace @edmo/ai-provider && npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose up -d postgres redis",

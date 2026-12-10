@@ -7,14 +7,15 @@
     "dev": "tsx watch src/main.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "verify:agent-run": "tsx src/agent-run/verify-workflow.ts"
   },
   "dependencies": {
     "@edmo/ai-provider": "0.1.0",
     "@edmo/database": "0.1.0",
     "@edmo/shared": "0.1.0",
     "@langchain/langgraph": "^1.7.8",
-    "@langchain/langgraph-checkpoint-postgres": "^1.2.0",
+    "@langchain/langgraph-checkpoint-postgres": "^1.1.4",
     "bullmq": "^5.65.0",
     "dotenv": "^17.2.3",
     "ioredis": "^5.8.2"

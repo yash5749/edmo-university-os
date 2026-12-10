@@ -66,6 +66,20 @@ After starting PostgreSQL and Redis and seeding Northstar University:
 npm run verify:agent-run --workspace @edmo/worker
 ~~~
 
+## Agent execution prototype
+
+Milestone 3 adds a supervised marketing workflow with LangGraph.js, PostgreSQL checkpoints, BullMQ dispatch, provider-neutral planning, a fixed tool registry and a human approval pause.
+
+The first tools only read institution-scoped programmes/open admission cycles and create a campaign in `DRAFT` after approval. There is no send or schedule tool. A different active institution administrator or marketing manager must review the proposal.
+
+For local prototype requests the API expects `x-institution-id` and `x-membership-id` headers; run creation also requires `Idempotency-Key`. Production mode rejects these development headers. A real authentication/session integration is required before deployment.
+
+After starting PostgreSQL and Redis, applying migrations and seeding Northstar University:
+
+~~~bash
+npm run verify:agent-run --workspace @edmo/worker
+~~~
+
 ## Database commands
 
 ~~~bash

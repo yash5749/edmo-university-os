@@ -48,6 +48,8 @@ jobs:
           npm run db:seed
       - name: Verify synthetic university records
         run: npm run db:verify-seed
+      - name: Verify supervised agent workflow
+        run: npm run verify:agent-run --workspace @edmo/worker
       - name: Type-check and build
         run: |
           npm run typecheck

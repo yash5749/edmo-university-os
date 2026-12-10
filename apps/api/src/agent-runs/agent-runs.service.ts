@@ -4,9 +4,9 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  OnModuleDestroy,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import {
   AGENT_RUN_QUEUE_NAME,
@@ -102,11 +102,11 @@ export class AgentRunsService implements OnModuleDestroy {
     return run;
   }
 
-  private async enqueueStart(runId: string, institutionId: string): Promise<void> {
+  private async enqueueStart(runId: string, institutionId: string, retryKey?: string): Promise<void> {
     await this.queue.add(
       'start-agent-run',
       { action: 'start', runId, institutionId },
-      { jobId: 'start-' + runId },
+      { jobId: 'start-' + runId + (retryKey ? '-' + retryKey : '') },
     );
   }
 
