@@ -801,6 +801,7 @@ model AgentRun {
   id String @id @default(uuid()) @db.Uuid
   institutionId String @db.Uuid
   requestedByMembershipId String @db.Uuid
+  idempotencyKey String @db.VarChar(180)
   objective String @db.Text
   autonomyLevel AgentAutonomyLevel @default(SUPERVISED)
   status AgentRunStatus @default(QUEUED)
@@ -817,6 +818,7 @@ model AgentRun {
   toolCalls AgentToolCall[]
   approvals AgentApprovalRequest[]
   @@unique([institutionId, id])
+  @@unique([institutionId, idempotencyKey])
   @@index([institutionId, status, createdAt])
   @@map("agent_runs")
 }
@@ -842,6 +844,7 @@ model AgentTask {
   run AgentRun @relation(fields: [institutionId, agentRunId], references: [institutionId, id], onDelete: Cascade)
   toolCalls AgentToolCall[]
   @@unique([institutionId, agentRunId, sequence])
+  @@unique([institutionId, agentRunId, id])
   @@unique([institutionId, id])
   @@index([institutionId, status, createdAt])
   @@map("agent_tasks")
@@ -862,7 +865,7 @@ model AgentToolCall {
   completedAt DateTime? @db.Timestamptz(6)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   run AgentRun @relation(fields: [institutionId, agentRunId], references: [institutionId, id], onDelete: Cascade)
-  task AgentTask @relation(fields: [institutionId, agentTaskId], references: [institutionId, id], onDelete: Cascade)
+  task AgentTask @relation(fields: [institutionId, agentRunId, agentTaskId], references: [institutionId, agentRunId, id], onDelete: Cascade)
   @@unique([institutionId, idempotencyKey])
   @@unique([institutionId, id])
   @@index([institutionId, agentRunId, createdAt])
