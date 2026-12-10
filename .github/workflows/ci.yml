@@ -1,7 +1,7 @@
 name: CI
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   push:
@@ -34,23 +34,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install dependencies and refresh workspace lockfile
-        run: npm install --no-audit --no-fund
+      - name: Install dependencies from committed lockfile
+        run: npm ci --no-audit --no-fund
       - name: Validate and generate Prisma Client
         run: |
           npm run db:validate
           npm run db:generate
-      - name: Generate and apply the agent-engine migration
-        run: npm run db:migrate:dev -- --name agent_engine
-      - name: Export migration and refreshed lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: edmo-milestone-3-db-artifacts
-          path: |
-            package-lock.json
-            packages/database/prisma/migrations/
-          if-no-files-found: error
-          retention-days: 2
+      - name: Apply committed database migrations
+        run: npm run db:migrate:deploy
       - name: Seed twice to verify idempotency
         run: |
           npm run db:seed
@@ -65,15 +56,3 @@ jobs:
         run: |
           npm run typecheck
           npm run build
-      - name: Commit generated Prisma migration and refreshed lockfile
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json packages/database/prisma/migrations/
-          if git diff --cached --quiet; then
-            echo "No generated migration or lockfile changes."
-          else
-            git commit -m "chore(db): add agent execution migration and lockfile"
-            git push origin HEAD:main
-          fi
