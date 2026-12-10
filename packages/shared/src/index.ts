@@ -1,21 +1,44 @@
-/** Shared contracts used across the EDMO University OS workspaces. */
+/** Shared contracts used by the EDMO API and background workers. */
 
 export type AutonomyLevel = 'copilot' | 'supervised' | 'bounded';
-
 export type AgentRunStatus =
   | 'queued'
+  | 'planning'
   | 'running'
   | 'waiting_for_approval'
   | 'completed'
   | 'failed'
   | 'cancelled';
+export type AgentTaskStatus =
+  | 'pending'
+  | 'running'
+  | 'waiting_for_approval'
+  | 'completed'
+  | 'failed'
+  | 'skipped';
+export type AgentApprovalStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
-export interface HealthResponse {
-  status: 'ok';
-  service: string;
-  timestamp: string;
-  uptimeSeconds: number;
-  environment: string;
+export const AGENT_RUN_QUEUE_NAME = 'edmo-agent-runs';
+
+export interface AgentQueueJob {
+  action: 'start' | 'resume';
+  runId: string;
+  institutionId: string;
+  decision?: {
+    approved: boolean;
+    reason?: string;
+    reviewerMembershipId: string;
+  };
+}
+
+export interface CreateAgentRunInput {
+  objective: string;
+  autonomyLevel?: 'SUPERVISED';
+}
+
+export interface ReviewAgentApprovalInput {
+  decision: 'APPROVE' | 'REJECT';
+  reason?: string;
 }
 
 export interface InstitutionContext {
@@ -30,4 +53,12 @@ export interface AgentTaskSummary {
   taskName: string;
   status: AgentRunStatus;
   createdAt: string;
+}
+
+export interface HealthResponse {
+  status: 'ok';
+  service: string;
+  timestamp: string;
+  uptimeSeconds: number;
+  environment: string;
 }

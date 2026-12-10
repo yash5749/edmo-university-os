@@ -1,9 +1,9 @@
 /**
- * Provider-neutral contracts. Concrete provider adapters are introduced with
- * the agent execution milestone, not the base scaffold.
+ * Provider-neutral model contracts and adapters.
+ * Domain code must never depend directly on a model vendor SDK.
  */
 
-export type AiProviderName = 'mock' | 'gemini' | 'openai' | 'anthropic' | 'custom';
+export type AiProviderName = 'mock' | 'openai-compatible';
 
 export interface TextGenerationRequest {
   systemInstruction: string;
@@ -19,6 +19,7 @@ export interface StructuredGenerationRequest<TSchema = unknown> {
   schemaName: string;
   schema: TSchema;
   temperature?: number;
+  maxOutputTokens?: number;
   metadata?: Record<string, string>;
 }
 
@@ -51,15 +52,175 @@ export class AiProviderConfigurationError extends Error {
   }
 }
 
-export function parseAiProviderName(value: string | undefined): AiProviderName {
-  const normalized = value?.trim().toLowerCase() || 'mock';
-  const supported: AiProviderName[] = ['mock', 'gemini', 'openai', 'anthropic', 'custom'];
+export class MockAiProvider implements AiProvider {
+  readonly name = 'mock' as const;
 
-  if (!supported.includes(normalized as AiProviderName)) {
-    throw new AiProviderConfigurationError(
-      'Unsupported AI_PROVIDER "' + normalized + '". Supported values: ' + supported.join(', '),
-    );
+  async generateText(request: TextGenerationRequest): Promise<AiGenerationResult<string>> {
+    return {
+      output: 'Mock response for: ' + request.prompt.slice(0, 240),
+      provider: this.name,
+      model: 'edmo-deterministic-mock',
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+    };
   }
 
-  return normalized as AiProviderName;
+  async generateStructured<TOutput, TSchema = unknown>(
+    request: StructuredGenerationRequest<TSchema>,
+  ): Promise<AiGenerationResult<TOutput>> {
+    if (request.schemaName !== 'edmo_marketing_agent_plan_v1') {
+      throw new Error('Mock provider does not implement schema: ' + request.schemaName);
+    }
+
+    const objective = request.metadata?.objective ?? 'Increase awareness of an academic programme.';
+    const segmentId = request.metadata?.primaryAudienceSegmentId;
+    const tasks: Array<Record<string, unknown>> = [
+      {
+        agentName: 'university-research-agent',
+        title: 'Review the academic programme catalogue',
+        description: 'Collect active programme names, degree levels and departments.',
+        toolName: 'university.list_programs',
+        arguments: {},
+      },
+      {
+        agentName: 'admissions-intelligence-agent',
+        title: 'Review open admission cycles',
+        description: 'Collect open admission cycles and published application deadlines.',
+        toolName: 'university.list_open_admission_cycles',
+        arguments: {},
+      },
+    ];
+
+    if (segmentId) {
+      tasks.push({
+        agentName: 'marketing-strategy-agent',
+        title: 'Prepare a campaign draft for human approval',
+        description: 'Create a draft only. Do not schedule or send communications.',
+        toolName: 'marketing.create_campaign_draft',
+        arguments: {
+          name: 'AI Proposal - Programme Awareness',
+          objective,
+          campaignType: 'PROGRAM_AWARENESS',
+          primaryChannel: 'EMAIL',
+          audienceSegmentId: segmentId,
+        },
+      });
+    }
+
+    return {
+      output: {
+        summary: 'A supervised marketing plan based on current programme, cycle and audience data. Any proposed campaign remains a draft until reviewed.',
+        tasks,
+      } as TOutput,
+      provider: this.name,
+      model: 'edmo-deterministic-mock',
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+    };
+  }
+}
+
+interface ChatCompletionResponse {
+  id?: string;
+  choices?: Array<{ message?: { content?: string | null } }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+}
+
+export class OpenAICompatibleProvider implements AiProvider {
+  readonly name = 'openai-compatible' as const;
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly model: string,
+    private readonly baseUrl = 'https://api.openai.com/v1',
+  ) {
+    if (!apiKey.trim()) throw new AiProviderConfigurationError('AI_API_KEY is required.');
+    if (!model.trim()) throw new AiProviderConfigurationError('AI_MODEL is required.');
+  }
+
+  private async complete(request: TextGenerationRequest, jsonMode: boolean): Promise<AiGenerationResult<string>> {
+    const response = await fetch(this.baseUrl.replace(/\/+$/, '') + '/chat/completions', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + this.apiKey,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: this.model,
+        messages: [
+          { role: 'system', content: request.systemInstruction },
+          { role: 'user', content: request.prompt },
+        ],
+        temperature: request.temperature ?? 0.1,
+        max_tokens: request.maxOutputTokens ?? 1800,
+        ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 400);
+      throw new Error('AI provider returned HTTP ' + response.status + ': ' + detail);
+    }
+
+    const body = (await response.json()) as ChatCompletionResponse;
+    const content = body.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.length) {
+      throw new Error('AI provider returned an empty completion.');
+    }
+
+    return {
+      output: content,
+      provider: this.name,
+      model: this.model,
+      requestId: body.id,
+      usage: body.usage
+        ? {
+            inputTokens: body.usage.prompt_tokens,
+            outputTokens: body.usage.completion_tokens,
+            totalTokens: body.usage.total_tokens,
+          }
+        : undefined,
+    };
+  }
+
+  async generateText(request: TextGenerationRequest): Promise<AiGenerationResult<string>> {
+    return this.complete(request, false);
+  }
+
+  async generateStructured<TOutput, TSchema = unknown>(
+    request: StructuredGenerationRequest<TSchema>,
+  ): Promise<AiGenerationResult<TOutput>> {
+    const result = await this.complete(
+      {
+        ...request,
+        prompt:
+          request.prompt +
+          '\n\nReturn one JSON object matching the following schema. Do not use markdown fences.\n' +
+          JSON.stringify(request.schema),
+      },
+      true,
+    );
+
+    try {
+      return { ...result, output: JSON.parse(result.output) as TOutput };
+    } catch {
+      throw new Error('AI provider response was not valid JSON for ' + request.schemaName + '.');
+    }
+  }
+}
+
+export function createAiProviderFromEnv(): AiProvider {
+  const provider = (process.env.AI_PROVIDER ?? 'mock').trim().toLowerCase();
+  if (provider === 'mock') return new MockAiProvider();
+  if (provider === 'openai-compatible') {
+    return new OpenAICompatibleProvider(
+      process.env.AI_API_KEY ?? process.env.OPENAI_API_KEY ?? '',
+      process.env.AI_MODEL ?? '',
+      process.env.AI_BASE_URL ?? 'https://api.openai.com/v1',
+    );
+  }
+  throw new AiProviderConfigurationError('Unsupported AI_PROVIDER. Use mock or openai-compatible.');
 }

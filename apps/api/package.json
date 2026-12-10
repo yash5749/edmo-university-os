@@ -18,7 +18,9 @@
     "class-validator": "^0.14.2",
     "dotenv": "^17.2.3",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "@edmo/shared": "0.1.0",
+    "bullmq": "^5.65.0"
   },
   "devDependencies": {
     "tsx": "^4.20.6"

@@ -12,9 +12,9 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -n WEB,API,WORKER -c cyan,green,yellow \"npm:dev:web\" \"npm:dev:api\" \"npm:dev:worker\"",
+    "dev": "npm run build:runtime-packages && concurrently -k -n WEB,API,WORKER -c cyan,green,yellow \"npm:dev:web\" \"npm:dev:api\" \"npm:dev:worker\"",
     "dev:web": "npm --workspace @edmo/web run dev",
-    "dev:api": "npm run db:generate && npm run build --workspace @edmo/database && npm --workspace @edmo/api run dev",
+    "dev:api": "npm --workspace @edmo/api run dev",
     "dev:worker": "npm --workspace @edmo/worker run dev",
     "db:generate": "npm --workspace @edmo/database run prisma:generate",
     "db:validate": "npm --workspace @edmo/database run prisma:validate",
@@ -23,13 +23,14 @@
     "db:migrate:deploy": "npm --workspace @edmo/database run migrate:deploy",
     "db:seed": "npm --workspace @edmo/database run db:seed",
     "db:verify-seed": "npm --workspace @edmo/database run db:verify-seed",
-    "build": "npm run db:generate && npm run build --workspaces --if-present",
-    "typecheck": "npm run db:generate && npm run typecheck --workspaces --if-present",
+    "build": "npm run build:runtime-packages && npm run build --workspace @edmo/api && npm run build --workspace @edmo/worker && npm run build --workspace @edmo/web",
+    "typecheck": "npm run db:generate && npm run build --workspace @edmo/database && npm run typecheck --workspace @edmo/shared && npm run typecheck --workspace @edmo/ai-provider && npm run typecheck --workspace @edmo/api && npm run typecheck --workspace @edmo/worker && npm run typecheck --workspace @edmo/web",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose up -d postgres redis",
     "infra:down": "docker compose down",
-    "infra:logs": "docker compose logs -f postgres redis"
+    "infra:logs": "docker compose logs -f postgres redis",
+    "build:runtime-packages": "npm run db:generate && npm run build --workspace @edmo/database && npm run build --workspace @edmo/shared && npm run build --workspace @edmo/ai-provider"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

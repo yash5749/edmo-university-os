@@ -52,6 +52,20 @@ Dashboard: http://localhost:3000
 API liveness: http://localhost:4000/api/health  
 API readiness (checks PostgreSQL): http://localhost:4000/api/health/ready
 
+## Agent execution prototype
+
+Milestone 3 adds a supervised marketing workflow with LangGraph.js, PostgreSQL checkpoints, BullMQ job dispatch, provider-neutral planning, an allow-listed tool registry and a human approval pause.
+
+The initial tools only read institution programme/cycle data and create a campaign in `DRAFT` after independent approval. No send/schedule tool exists. A different active institution administrator or marketing manager must review the proposal.
+
+For local prototype requests the API expects `x-institution-id` and `x-membership-id` headers. Creating a run also requires `Idempotency-Key`. Production mode rejects these development headers. A real authentication/session integration is required before deployment.
+
+After starting PostgreSQL and Redis and seeding Northstar University:
+
+~~~bash
+npm run verify:agent-run --workspace @edmo/worker
+~~~
+
 ## Database commands
 
 ~~~bash

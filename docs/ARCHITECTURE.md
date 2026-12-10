@@ -16,16 +16,16 @@ Start with a **modular monolith plus a background worker**. The frontend, API an
 
 1. **Domain services own business rules.** Campaign state, consent, application lifecycle and approvals are not decided by free-form model output.
 2. **PostgreSQL is the source of truth.** Agents do not own independent copies of institutional records.
-3. **Agents use allow-listed tools.** Tool arguments are schema-validated and every write goes through an authorized service.
+3. **Agents use allow-listed tools.** Tool names and arguments are validated against a fixed registry; the model cannot issue SQL or arbitrary API requests. Every write goes through a tenant-scoped domain tool.
 4. **Long-running work is asynchronous.** Queues support retries, timeouts and durable execution state.
 5. **External side effects are gated.** Campaign sends, financial actions and sensitive communications require authorization.
-6. **Human decisions remain human.** Admission decisions, exceptions and disputed academic data are reviewed by authorized personnel.
+6. **Human decisions remain human.** Admission decisions, exceptions and disputed academic data are reviewed by authorized personnel. The first marketing workflow requires an independent institution administrator or marketing manager to approve a campaign draft.
 
 ## Agent execution model
 
 A user objective is converted into a structured plan with tasks, dependencies, input references, allowed tools and completion criteria. The orchestrator dispatches tasks to specialized agents. Each tool call is validated and recorded. A task may complete, fail, retry, be cancelled or pause for approval. The plan is resumable; it must not rely on conversation memory as its only state store.
 
-LangGraph.js is the selected candidate for stateful agent orchestration in a later milestone. BullMQ remains responsible for background job delivery and retries. These solve different problems and should not duplicate one another.
+LangGraph.js owns stateful orchestration, graph transitions and resumable interrupts. PostgresSaver persists graph checkpoints in PostgreSQL. BullMQ transports start/resume jobs and retries delivery; it is not the workflow state store. AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest remain the application-level audit records.
 
 ## AI provider strategy
 

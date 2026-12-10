@@ -25,14 +25,17 @@
 
 ## Milestone 3 — Agent execution engine
 
-- LangGraph.js orchestrator.
-- Provider adapters behind `AiProvider`.
-- Agent and tool registries.
-- Persisted run/task/checkpoint state.
-- BullMQ job dispatch, idempotency and retries.
-- Approval requests and resumable execution.
+- LangGraph.js planning/execution graph with PostgreSQL checkpointing.
+- Provider-neutral model adapters: deterministic mock and OpenAI-compatible HTTP.
+- Fixed registry of tenant-scoped read tools and one approval-gated campaign-draft tool.
+- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest audit records.
+- BullMQ start/resume dispatch, job retries and stable run/thread identifiers.
+- Independent reviewer attribution, rejection, approval and idempotent tool execution.
+- Integration verification covering plan creation, tool audits, approval pause/resume, draft-only side effects and tenant scope.
 
-**Exit criteria:** a sample goal creates a plan, delegates a task, records tool calls and pauses/resumes at an approval gate.
+**Exit criteria:** a sample objective creates a structured plan, performs tenant-scoped reads, pauses before a write, resumes only after an independent authorized staff member approves, creates a draft, and records every tool call. Sending and scheduling tools are not registered.
+
+**Prototype limitation:** API request context currently uses development-only institution/membership headers. Production mode rejects these routes until real authentication and session integration exist.
 
 ## Milestone 4 — Marketing operations
 
