@@ -42,11 +42,7 @@ jobs:
           npm run db:generate
       - name: Apply committed migrations or generate the first baseline
         run: |
-          if find packages/database/prisma/migrations -mindepth 2 -name migration.sql -print -quit 2>/dev/null | grep -q .; then
-            npm run db:migrate:deploy
-          else
-            npm run db:migrate:dev -- --name init_university_domain
-          fi
+          npm run db:migrate:dev -- --name university_domain_update
       - name: Upload generated baseline migration and refreshed lockfile
         uses: actions/upload-artifact@v4
         with:
