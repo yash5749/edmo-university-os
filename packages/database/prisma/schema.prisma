@@ -286,6 +286,44 @@ enum EnrollmentTaskStatus {
   WAIVED
 }
 
+enum AgentAutonomyLevel {
+  COPILOT
+  SUPERVISED
+  BOUNDED
+}
+
+enum AgentRunStatus {
+  QUEUED
+  PLANNING
+  RUNNING
+  WAITING_FOR_APPROVAL
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AgentTaskStatus {
+  PENDING
+  RUNNING
+  WAITING_FOR_APPROVAL
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum AgentToolCallStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum AgentApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 
 model Institution {
   id String @id @default(uuid()) @db.Uuid
@@ -303,6 +341,7 @@ model Institution {
   prospects Prospect[]
   segments AudienceSegment[]
   campaigns Campaign[]
+  agentRuns AgentRun[]
   @@map("institutions")
 }
 
@@ -335,6 +374,8 @@ model InstitutionMembership {
   uploadedDocuments ApplicationDocument[] @relation("DocumentUploader")
   verifiedChecklistItems ApplicationChecklistItem[] @relation("ChecklistVerifier")
   assignedReviews ApplicationReview[] @relation("ReviewAssignee")
+  requestedAgentRuns AgentRun[] @relation("AgentRunRequester")
+  reviewedAgentApprovals AgentApprovalRequest[] @relation("AgentApprovalReviewer")
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
@@ -753,4 +794,98 @@ model EnrollmentTask {
   @@unique([institutionId, id])
   @@index([institutionId, status, dueAt])
   @@map("enrollment_tasks")
+}
+
+
+model AgentRun {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  requestedByMembershipId String @db.Uuid
+  objective String @db.Text
+  autonomyLevel AgentAutonomyLevel @default(SUPERVISED)
+  status AgentRunStatus @default(QUEUED)
+  plan Json?
+  result Json?
+  errorMessage String? @db.Text
+  startedAt DateTime? @db.Timestamptz(6)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  requestedBy InstitutionMembership @relation("AgentRunRequester", fields: [institutionId, requestedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  tasks AgentTask[]
+  toolCalls AgentToolCall[]
+  approvals AgentApprovalRequest[]
+  @@unique([institutionId, id])
+  @@index([institutionId, status, createdAt])
+  @@map("agent_runs")
+}
+
+model AgentTask {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  agentRunId String @db.Uuid
+  sequence Int
+  agentName String @db.VarChar(100)
+  title String @db.VarChar(180)
+  description String @db.Text
+  toolName String @db.VarChar(120)
+  input Json
+  output Json?
+  requiresApproval Boolean @default(false)
+  status AgentTaskStatus @default(PENDING)
+  errorMessage String? @db.Text
+  startedAt DateTime? @db.Timestamptz(6)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  run AgentRun @relation(fields: [institutionId, agentRunId], references: [institutionId, id], onDelete: Cascade)
+  toolCalls AgentToolCall[]
+  @@unique([institutionId, agentRunId, sequence])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, createdAt])
+  @@map("agent_tasks")
+}
+
+model AgentToolCall {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  agentRunId String @db.Uuid
+  agentTaskId String @db.Uuid
+  idempotencyKey String @db.VarChar(180)
+  toolName String @db.VarChar(120)
+  status AgentToolCallStatus @default(RUNNING)
+  input Json
+  output Json?
+  errorMessage String? @db.Text
+  startedAt DateTime @default(now()) @db.Timestamptz(6)
+  completedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  run AgentRun @relation(fields: [institutionId, agentRunId], references: [institutionId, id], onDelete: Cascade)
+  task AgentTask @relation(fields: [institutionId, agentTaskId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, idempotencyKey])
+  @@unique([institutionId, id])
+  @@index([institutionId, agentRunId, createdAt])
+  @@map("agent_tool_calls")
+}
+
+model AgentApprovalRequest {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  agentRunId String @db.Uuid
+  status AgentApprovalStatus @default(PENDING)
+  actionSummary String @db.Text
+  payload Json
+  reviewedByMembershipId String? @db.Uuid
+  decisionReason String? @db.Text
+  requestedAt DateTime @default(now()) @db.Timestamptz(6)
+  reviewedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  run AgentRun @relation(fields: [institutionId, agentRunId], references: [institutionId, id], onDelete: Cascade)
+  reviewedBy InstitutionMembership? @relation("AgentApprovalReviewer", fields: [institutionId, reviewedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, agentRunId])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, requestedAt])
+  @@map("agent_approval_requests")
 }
