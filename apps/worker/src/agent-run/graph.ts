@@ -45,10 +45,10 @@ const GraphState = Annotation.Root({
   institutionId: Annotation<string>(),
   requesterMembershipId: Annotation<string>(),
   objective: Annotation<string>(),
-  plan: Annotation<AgentPlan | null>({ default: () => null }),
-  approved: Annotation<boolean>({ default: () => false }),
-  approvalRequired: Annotation<boolean>({ default: () => false }),
-  result: Annotation<Record<string, unknown>>({ default: () => ({}) }),
+  plan: Annotation<AgentPlan | null>({ reducer: (_current, update) => update, default: () => null }),
+  approved: Annotation<boolean>({ reducer: (_current, update) => update, default: () => false }),
+  approvalRequired: Annotation<boolean>({ reducer: (_current, update) => update, default: () => false }),
+  result: Annotation<Record<string, unknown>>({ reducer: (_current, update) => update, default: () => ({}) }),
 });
 
 type GraphStateType = typeof GraphState.State;
