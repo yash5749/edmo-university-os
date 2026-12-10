@@ -4,7 +4,7 @@
 
 EDMO University OS is an independent prototype exploring how a university can coordinate marketing, student engagement, admissions operations and enrollment through a central orchestrator and specialized AI agents.
 
-> **Prototype status:** Milestone 1 — foundation scaffold. The dashboard currently contains illustrative demo data. The API exposes a health endpoint. The worker runtime is ready for the agent execution milestone. Marketing, admissions and agent workflows are not implemented yet.
+> **Prototype status:** Milestone 1 — foundation scaffold. The dashboard contains illustrative demo data. The API exposes a health endpoint. The worker runtime is ready for the agent execution milestone. Marketing, admissions and agent workflows are not implemented yet.
 
 This repository is not production software, is not affiliated with or endorsed by any university or vendor, and must not be used with real student education records.
 
@@ -35,8 +35,9 @@ See [Architecture](docs/ARCHITECTURE.md), [PRD](docs/PRD.md), [Agent responsibil
 
 - Node.js 24.11+
 - npm workspaces
-- Next.js 16, React 19 and Tailwind CSS 4
-- NestJS 12 and TypeScript 6
+- Next.js 16 and React 19
+- NestJS 12
+- TypeScript 6
 - PostgreSQL 17
 - Redis 7.4 and BullMQ 5
 - Provider-neutral AI contracts (mock by default)
@@ -61,6 +62,7 @@ npm run dev
 ```
 
 Open:
+
 - Dashboard: http://localhost:3000
 - API health: http://localhost:4000/api/health
 - PostgreSQL: localhost:5432
@@ -86,7 +88,7 @@ npm run infra:down
 
 Copy `.env.example` to `.env`. The default `AI_PROVIDER=mock` does not require a model API key. Provider adapters are intentionally deferred until the agent execution milestone. Never commit `.env` or real credentials.
 
-Run `npm install` to generate `package-lock.json`, then commit it so subsequent installs are reproducible.
+Run `npm install` to generate `package-lock.json`, then commit that lockfile so subsequent installs are reproducible.
 
 ## Current milestone and limitations
 

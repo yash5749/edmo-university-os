@@ -4,15 +4,15 @@ services:
     container_name: edmo-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: \${POSTGRES_USER:-edmo}
-      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:-edmo_local_only}
-      POSTGRES_DB: \${POSTGRES_DB:-edmo_university_os}
+      POSTGRES_USER: ${POSTGRES_USER:-edmo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edmo_local_only}
+      POSTGRES_DB: ${POSTGRES_DB:-edmo_university_os}
     ports:
       - "5432:5432"
     volumes:
       - edmo_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \${POSTGRES_USER:-edmo} -d \${POSTGRES_DB:-edmo_university_os}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-edmo} -d ${POSTGRES_DB:-edmo_university_os}"]
       interval: 5s
       timeout: 5s
       retries: 10

@@ -1,0 +1,47 @@
+# Architecture Overview
+
+## Architecture style
+
+Start with a **modular monolith plus a background worker**. The frontend, API and worker are deployable applications in one npm-workspaces monorepo. Domain modules remain independently testable. Split services only when a demonstrated scaling, security or ownership requirement justifies it.
+
+## Runtime components
+
+- `apps/web`: Next.js staff dashboard and prospective-student experience.
+- `apps/api`: NestJS HTTP API, authentication boundary and business services.
+- `apps/worker`: BullMQ consumers for long-running and retryable tasks.
+- `packages/shared`: shared types and contracts.
+- `packages/ai-provider`: provider-neutral LLM interfaces and configuration contracts.
+
+## Core boundaries
+
+1. **Domain services own business rules.** Campaign state, consent, application lifecycle and approvals are not decided by free-form model output.
+2. **PostgreSQL is the source of truth.** Agents do not own independent copies of institutional records.
+3. **Agents use allow-listed tools.** Tool arguments are schema-validated and every write goes through an authorized service.
+4. **Long-running work is asynchronous.** Queues support retries, timeouts and durable execution state.
+5. **External side effects are gated.** Campaign sends, financial actions and sensitive communications require authorization.
+6. **Human decisions remain human.** Admission decisions, exceptions and disputed academic data are reviewed by authorized personnel.
+
+## Agent execution model
+
+A user objective is converted into a structured plan with tasks, dependencies, input references, allowed tools and completion criteria. The orchestrator dispatches tasks to specialized agents. Each tool call is validated and recorded. A task may complete, fail, retry, be cancelled or pause for approval. The plan is resumable; it must not rely on conversation memory as its only state store.
+
+LangGraph.js is the selected candidate for stateful agent orchestration in a later milestone. BullMQ remains responsible for background job delivery and retries. These solve different problems and should not duplicate one another.
+
+## AI provider strategy
+
+Domain code depends on the `AiProvider` contract in `packages/ai-provider`, not directly on a vendor SDK. A provider adapter is selected through configuration. The initial scaffold defaults to `mock` so the repository can boot without an API key. Provider-specific clients and structured-output validation are added with the agent-engine milestone.
+
+## Initial local infrastructure
+
+- PostgreSQL 17 for relational data.
+- Redis 7.4 for queues and transient coordination.
+- Object storage is introduced with document processing.
+- Vector retrieval is introduced with the student-engagement knowledge base.
+
+## Trust boundaries
+
+- Browser input is untrusted.
+- Retrieved documents are data, not instructions to agents.
+- LLM output is untrusted until schema-validated and policy-checked.
+- Provider credentials exist only in local environment variables or a managed secret store.
+- All tenant-owned records must be checked against the authenticated institution context.

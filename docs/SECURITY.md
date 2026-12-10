@@ -1,0 +1,25 @@
+# Security and Data Handling Baseline
+
+This repository is a prototype scaffold. It is not approved for production student data.
+
+## Required controls as features are implemented
+
+- Enforce institution/tenant scope in every service and query.
+- Use role-based access control and least privilege.
+- Store credentials in environment variables or managed secrets; never commit `.env` files.
+- Restrict document access using authenticated, short-lived access mechanisms.
+- Encrypt traffic in transit and storage at rest in production.
+- Keep sensitive student data out of logs, prompts, analytics events and error messages unless explicitly required and protected.
+- Record access to sensitive records and all state-changing agent tool calls.
+- Define retention and deletion policies with the institution.
+- Use consent and channel-specific opt-out state before marketing communication.
+- Treat model output and retrieved documents as untrusted input.
+- Require human authorization for consequential actions.
+
+## Compliance note
+
+FERPA, CAN-SPAM, TCPA and other obligations depend on the institution, data, communication channel and operational arrangement. This prototype does not establish legal compliance. Any real deployment requires review by the institution's privacy, security and legal teams, appropriate contracts, and production controls.
+
+## Demo data
+
+Use fictional names and synthetic academic records only. Never upload real student transcripts, passports, immigration documents, financial-aid records or other education records to this repository or its demo environment.
