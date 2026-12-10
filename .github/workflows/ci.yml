@@ -39,6 +39,15 @@ jobs:
           npm run db:generate
       - name: Create and apply initial migration in CI
         run: npm run db:migrate:dev -- --name ci_initial_schema
+      - name: Upload generated baseline migration and refreshed lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: edmo-prisma-baseline
+          path: |
+            packages/database/prisma/migrations/
+            package-lock.json
+          if-no-files-found: error
+          retention-days: 2
       - name: Seed twice to verify idempotency
         run: |
           npm run db:seed
