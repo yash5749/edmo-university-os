@@ -38,15 +38,15 @@ cd edmo-university-os
 nvm install
 nvm use
 cp .env.example .env
-npm install
+npm ci
 docker compose up -d postgres redis
 npm run db:generate
-npm run db:migrate:dev -- --name init_university_domain
+npm run db:migrate:deploy
 npm run db:seed
 npm run dev
 ~~~
 
-The first `migrate dev` command generates the initial SQL migration from the committed schema. Review and commit both the generated migrations directory and the refreshed package-lock.json. Use `npm run db:migrate:deploy` in environments where migrations already exist.
+Prisma migrations are versioned in `packages/database/prisma/migrations/`. Use `migrate dev` to create new migration files during development and commit them with the schema change. Use `migrate deploy` for local setup, CI and hosted environments. The committed lockfile supports reproducible `npm ci` installs.
 
 Dashboard: http://localhost:3000  
 API liveness: http://localhost:4000/api/health  
