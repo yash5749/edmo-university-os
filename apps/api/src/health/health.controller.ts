@@ -9,4 +9,9 @@ export class HealthController {
   check() {
     return this.healthService.getStatus();
   }
+
+  @Get('ready')
+  ready() {
+    return this.healthService.getReadiness();
+  }
 }

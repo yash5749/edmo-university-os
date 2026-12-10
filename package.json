@@ -7,14 +7,24 @@
     "node": ">=24.11.0",
     "npm": ">=10.0.0"
   },
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "concurrently -k -n WEB,API,WORKER -c cyan,green,yellow \"npm:dev:web\" \"npm:dev:api\" \"npm:dev:worker\"",
     "dev:web": "npm --workspace @edmo/web run dev",
     "dev:api": "npm --workspace @edmo/api run dev",
     "dev:worker": "npm --workspace @edmo/worker run dev",
-    "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:generate": "npm --workspace @edmo/database run prisma:generate",
+    "db:validate": "npm --workspace @edmo/database run prisma:validate",
+    "db:format": "npm --workspace @edmo/database run prisma:format",
+    "db:migrate:dev": "npm --workspace @edmo/database run migrate:dev",
+    "db:migrate:deploy": "npm --workspace @edmo/database run migrate:deploy",
+    "db:seed": "npm --workspace @edmo/database run db:seed",
+    "db:verify-seed": "npm --workspace @edmo/database run db:verify-seed",
+    "build": "npm run db:generate && npm run build --workspaces --if-present",
+    "typecheck": "npm run db:generate && npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "infra:up": "docker compose up -d postgres redis",
