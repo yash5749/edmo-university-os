@@ -332,6 +332,9 @@ model InstitutionMembership {
   createdSegments AudienceSegment[] @relation("SegmentCreator")
   createdCampaigns Campaign[] @relation("CampaignCreator")
   decisionsMade ApplicationDecision[] @relation("DecisionMaker")
+  uploadedDocuments ApplicationDocument[] @relation("DocumentUploader")
+  verifiedChecklistItems ApplicationChecklistItem[] @relation("ChecklistVerifier")
+  assignedReviews ApplicationReview[] @relation("ReviewAssignee")
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
@@ -620,11 +623,14 @@ model ApplicationChecklistItem {
   isRequired Boolean @default(true)
   status ChecklistStatus @default(MISSING)
   receivedDocumentId String? @db.Uuid
+  verifiedByMembershipId String? @db.Uuid
   verifiedAt DateTime? @db.Timestamptz(6)
   notes String? @db.Text
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Cascade)
+  receivedDocument ApplicationDocument? @relation("ChecklistEvidence", fields: [institutionId, receivedDocumentId], references: [institutionId, id], onDelete: Restrict)
+  verifiedBy InstitutionMembership? @relation("ChecklistVerifier", fields: [institutionId, verifiedByMembershipId], references: [institutionId, id], onDelete: Restrict)
   @@unique([institutionId, applicationId, requirementCode])
   @@unique([institutionId, id])
   @@map("application_checklist_items")
@@ -642,11 +648,14 @@ model ApplicationDocument {
   storageKey String @db.VarChar(500)
   checksumSha256 String? @db.VarChar(64)
   status DocumentStatus @default(UPLOADED)
+  uploadedByMembershipId String? @db.Uuid
   uploadedAt DateTime @default(now()) @db.Timestamptz(6)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Cascade)
+  uploadedBy InstitutionMembership? @relation("DocumentUploader", fields: [institutionId, uploadedByMembershipId], references: [institutionId, id], onDelete: Restrict)
   extractions DocumentExtraction[]
+  checklistItems ApplicationChecklistItem[] @relation("ChecklistEvidence")
   @@unique([institutionId, storageKey])
   @@unique([institutionId, id])
   @@index([institutionId, applicationId, status])
@@ -683,6 +692,7 @@ model ApplicationReview {
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Cascade)
+  assignedTo InstitutionMembership? @relation("ReviewAssignee", fields: [institutionId, assignedToMembershipId], references: [institutionId, id], onDelete: Restrict)
   @@unique([institutionId, applicationId, roundNumber])
   @@unique([institutionId, id])
   @@index([institutionId, status, createdAt])
