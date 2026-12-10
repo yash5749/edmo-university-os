@@ -19,7 +19,49 @@ async function main(): Promise<void> {
   const applications = await prisma.application.count({ where: { institutionId: tenant.id } });
   const tasks = await prisma.enrollmentTask.count({ where: { institutionId: tenant.id } });
   if (applications !== 2 || tasks !== 3) throw new Error('Application/enrollment record counts are incorrect.');
-  console.info('Northstar University seed verification passed.');
+
+  // Defense-in-depth check: the database must reject a foreign institution's cycle.
+  const otherInstitution = await prisma.institution.upsert({
+    where: { slug: 'isolated-test-university' },
+    update: { name: 'Isolated Test University' },
+    create: { slug: 'isolated-test-university', name: 'Isolated Test University' },
+  });
+  const otherCycle = await prisma.admissionCycle.upsert({
+    where: {
+      institutionId_year_term: {
+        institutionId: otherInstitution.id,
+        year: 2030,
+        term: 'SPRING',
+      },
+    },
+    update: { name: 'Spring 2030' },
+    create: {
+      institutionId: otherInstitution.id,
+      name: 'Spring 2030',
+      year: 2030,
+      term: 'SPRING',
+    },
+  });
+
+  let crossTenantReferenceRejected = false;
+  try {
+    await prisma.programOffering.create({
+      data: {
+        institutionId: tenant.id,
+        programId: tenant.programs[0].id,
+        admissionCycleId: otherCycle.id,
+        status: 'DRAFT',
+      },
+    });
+  } catch {
+    crossTenantReferenceRejected = true;
+  }
+
+  if (!crossTenantReferenceRejected) {
+    throw new Error('Tenant isolation check failed: a program offering linked to another institution cycle.');
+  }
+
+  console.info('Northstar University seed and tenant-isolation verification passed.');
 }
 
 main()
