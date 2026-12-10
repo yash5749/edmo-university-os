@@ -145,8 +145,11 @@ async function main(): Promise<void> {
   }
   await prisma.applicationReview.upsert({
     where: { institutionId_applicationId_roundNumber: { institutionId: institution.id, applicationId: applicant.id, roundNumber: 1 } },
-    update: { status: 'QUEUED' },
-    create: { institutionId: institution.id, applicationId: applicant.id, roundNumber: 1, status: 'QUEUED' },
+    update: { status: 'QUEUED', assignedToMembershipId: memberships[2].id },
+    create: {
+      institutionId: institution.id, applicationId: applicant.id, roundNumber: 1,
+      status: 'QUEUED', assignedToMembershipId: memberships[2].id,
+    },
   });
 
   const admitted = await prisma.application.upsert({
