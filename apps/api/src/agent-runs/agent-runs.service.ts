@@ -84,7 +84,7 @@ export class AgentRunsService implements OnModuleDestroy {
       if (existing.objective !== input.objective.trim() || existing.requestedByMembershipId !== membershipId) {
         throw new ConflictException('Idempotency-Key was already used for a different objective or requester.');
       }
-      if (existing.status === 'QUEUED' || existing.status === 'FAILED') await this.enqueueStart(existing.id, institutionId);
+      if (existing.status === 'QUEUED') await this.enqueueStart(existing.id, institutionId);
       return existing;
     }
 
