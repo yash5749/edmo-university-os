@@ -1,54 +1,278 @@
 # Architecture Overview
 
-## Architecture style
+**Architecture style:** modular monolith with a separately runnable background worker  
+**Status date:** 11 December 2026
 
-Start with a **modular monolith plus a background worker**. The frontend, API and worker are deployable applications in one npm-workspaces monorepo. Domain modules remain independently testable. Split services only when a demonstrated scaling, security or ownership requirement justifies it.
+## 1. Architecture decisions
 
-## Runtime components
+EDMO is one npm-workspaces monorepo with three runtime applications and shared packages. The API owns domain rules and HTTP boundaries. The worker owns asynchronous agent execution and reminder refresh. PostgreSQL is the persistent source of truth. Redis transports background jobs; it is not the business workflow database.
 
-- `apps/web`: Next.js staff dashboard and prospective-student experience.
-- `apps/api`: NestJS HTTP API, authentication boundary and business services.
-- `apps/worker`: BullMQ consumers for long-running and retryable tasks.
-- `packages/shared`: shared types and contracts.
-- `packages/ai-provider`: provider-neutral LLM interfaces and configuration contracts.
+This keeps the prototype simple enough to run locally while preserving domain boundaries that can be extracted later if scaling, security ownership or team boundaries justify it.
 
-## Core boundaries
+## 2. Runtime components
 
-1. **Domain services own business rules.** Campaign state, consent, application lifecycle and approvals are not decided by free-form model output.
-2. **PostgreSQL is the source of truth.** Agents do not own independent copies of institutional records.
-3. **Agents use allow-listed tools.** Tool names and arguments are validated against a fixed registry; the model cannot issue SQL or arbitrary API requests. Every write goes through a tenant-scoped domain tool.
-4. **Long-running work is asynchronous.** Queues support retries, timeouts and durable execution state.
-5. **External side effects are gated.** Campaign sends, financial actions and sensitive communications require authorization.
-6. **Human decisions remain human.** Admission decisions, exceptions and disputed academic data are reviewed by authorized personnel. The first marketing workflow requires an independent institution administrator or marketing manager to approve a campaign draft.
+| Component | Repository path | Responsibility |
+|---|---|---|
+| Web | apps/web | Next.js staff workspaces, login and prospective-student chat |
+| API | apps/api | NestJS HTTP API, validation, staff authentication guard, role checks and domain services |
+| Worker | apps/worker | BullMQ consumers for supervised agent runs and enrollment reminder refresh |
+| Database package | packages/database | Prisma schema/client, PostgreSQL adapter, migrations, synthetic seed |
+| Shared package | packages/shared | Queue names and shared queue/API contracts |
+| AI provider package | packages/ai-provider | Provider-neutral generation/embedding contracts, deterministic mock and OpenAI-compatible HTTP adapter |
 
-## Agent execution model
+### Runtime topology
 
-A user objective is converted into a structured plan with tasks, dependencies, input references, allowed tools and completion criteria. The orchestrator dispatches tasks to specialized agents. Each tool call is validated and recorded. A task may complete, fail, retry, be cancelled or pause for approval. The plan is resumable; it must not rely on conversation memory as its only state store.
+~~~mermaid
+flowchart TB
+  subgraph Clients
+    Staff[Staff browser]
+    Student[Prospective-student browser]
+  end
 
-LangGraph.js owns stateful orchestration, graph transitions and resumable interrupts. PostgresSaver persists graph checkpoints in PostgreSQL. BullMQ transports start/resume jobs and retries delivery; it is not the workflow state store. AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest remain the application-level audit records.
+  subgraph Apps[EDMO runtime]
+    Web[Next.js web app]
+    API[NestJS API]
+    Worker[BullMQ worker]
+  end
 
-## AI provider strategy
+  subgraph State[State and transport]
+    PG[(PostgreSQL)]
+    Redis[(Redis)]
+    Checkpoints[(LangGraph checkpoints in PostgreSQL)]
+  end
 
-Domain code depends on the `AiProvider` contract in `packages/ai-provider`, not directly on a vendor SDK. A provider adapter is selected through configuration. The initial scaffold defaults to `mock` so the repository can boot without an API key. Provider-specific clients and structured-output validation are added with the agent-engine milestone.
+  subgraph Providers[Adapters]
+    AI[AI provider adapter]
+    LocalFiles[Private local filesystem]
+    S3[Private S3-compatible object store]
+  end
 
-## Initial local infrastructure
+  Staff --> Web
+  Student --> Web
+  Web -->|HTTP /api| API
+  API -->|Prisma| PG
+  API -->|enqueue jobs| Redis
+  Redis --> Worker
+  Worker -->|Prisma| PG
+  Worker -->|PostgresSaver| Checkpoints
+  API --> AI
+  Worker --> AI
+  API --> LocalFiles
+  API --> S3
+~~~
 
-- PostgreSQL 17 for relational data.
-- Redis 7.4 for queues and transient coordination.
-- Object storage is introduced with document processing.
-- Marketing delivery is simulated in Milestone 4; no external email provider or live-send integration exists.
-- Student-engagement retrieval uses provider/model-tagged embeddings stored as JSON with hybrid cosine and lexical ranking; this keeps the first prototype on PostgreSQL but is not intended for a large corpus.
-- Student-facing conversations use random bearer tokens stored as hashes. Student inquiries remain separate from marketing consent.
-- Admissions document bytes are stored in a private local directory outside the web root; only tenant-scoped metadata and opaque storage keys are stored in PostgreSQL. PDF extraction reads text layers and is not OCR.
-- Document extraction and reviewer summaries are advisory outputs. Checklist verification, review completion and admission decisions require attributed human staff actions.
-- An accepted human admission decision creates an OFFERED enrollment record. Offer acceptance, deposit configuration, staff-verified payment and final enrolment are separate transitions.
-- Yield reminders are persisted in-app records generated from task due dates. No external communication or payment is initiated by the prototype.
-- Funnel analytics are derived from CRM, application, enrollment and explicit campaign conversion records; rates are snapshots, not cohort-retention analysis.
+The S3-compatible adapter is implemented, but a real cloud bucket is not provisioned by this repository. In development, document storage defaults to the private local filesystem. In production, the application defaults to the S3-compatible provider and rejects local filesystem storage.
 
-## Trust boundaries
+## 3. Request and persistence boundaries
 
-- Browser input is untrusted.
-- Retrieved documents are data, not instructions to agents.
-- LLM output is untrusted until schema-validated and policy-checked.
-- Provider credentials exist only in local environment variables or a managed secret store.
-- All tenant-owned records must be checked against the authenticated institution context.
+### Web and API
+
+- The browser talks to the NestJS API using the configured NEXT_PUBLIC_API_URL.
+- The API uses a global /api prefix and DTO validation with whitelist and forbidNonWhitelisted enabled.
+- Staff authentication is based on a server-side session cookie. The selected active institution membership determines the tenant context.
+- Development tenant headers remain available for local workflow verification only. Production rejects header-based tenant selection.
+- Public student-chat routes use a random conversation session token in the x-student-session-token header; the stored session token is hashed.
+- Domain services check membership, role and institution context before returning or mutating tenant-owned records.
+
+### PostgreSQL and Redis
+
+- PostgreSQL stores institutions, memberships, prospects, consent, campaigns, student conversations, applications, documents metadata, reviews, decisions, enrollment tasks, reminders, agent run audit records and staff audit metadata.
+- Prisma uses the PostgreSQL adapter configured in the database package.
+- Redis/BullMQ transports asynchronous agent start/resume and reminder refresh jobs.
+- LangGraph's PostgresSaver stores graph checkpoints in PostgreSQL, keyed by the AgentRun ID/thread ID. BullMQ is not the graph checkpoint store.
+
+## 4. Supervised agent execution
+
+The implemented agent graph is intentionally narrow. It is one supervised marketing planning workflow—not a general multi-department agent framework.
+
+### Agent execution sequence
+
+~~~mermaid
+sequenceDiagram
+  autonumber
+  actor Staff
+  participant API as NestJS API
+  participant DB as PostgreSQL
+  participant Q as Redis / BullMQ
+  participant W as Worker
+  participant G as LangGraph
+  participant LLM as AI provider
+
+  Staff->>API: POST /api/agent-runs + Idempotency-Key
+  API->>DB: Persist AgentRun
+  API->>Q: Enqueue start job
+  Q->>W: Deliver start job
+  W->>G: Invoke graph (thread_id = runId)
+  G->>LLM: Generate structured plan
+  LLM-->>G: Plan with allow-listed tools
+  G->>G: Validate schema and tool registry
+  G->>DB: Checkpoint plan and persist task/tool audit state
+  G->>DB: Read institution programmes and open cycles
+  G->>DB: Persist approval request
+  G-->>W: Interrupt at approval gate
+  W-->>Q: Job completes at pause; run status is WAITING_FOR_APPROVAL
+  Staff->>API: POST /api/agent-runs/:runId/approval
+  API->>DB: Validate independent reviewer and persist decision
+  API->>Q: Enqueue resume job
+  Q->>W: Deliver resume job
+  W->>G: Resume checkpoint with reviewer decision
+  alt Approved
+    G->>DB: Create marketing campaign in DRAFT
+    G->>DB: Persist successful tool call and completed run
+  else Rejected
+    G->>DB: Skip approval-gated write and complete rejected path
+  end
+  G-->>W: Final graph state
+~~~
+
+**Registered tools**
+
+| Tool | Capability | Policy |
+|---|---|---|
+| university.list_programs | Read active programmes for the current institution | Read-only |
+| university.list_open_admission_cycles | Read open cycles for the current institution | Read-only |
+| marketing.create_campaign_draft | Create one marketing campaign with DRAFT status | Requires independent human approval |
+
+The planner cannot add tools. Tool names, arguments, campaign fields and tenant-owned identifiers are validated. There is no arbitrary SQL, shell or unrestricted network tool. Sending and scheduling tools are not registered.
+
+The API exposes create/list/get/review endpoints for agent runs. The web app does not currently provide a dedicated full agent-run management console.
+
+## 5. Marketing workflow
+
+~~~mermaid
+sequenceDiagram
+  autonumber
+  actor Manager
+  participant UI as Marketing workspace
+  participant API as Marketing API
+  participant DB as PostgreSQL
+
+  Manager->>UI: Create prospect / segment / campaign
+  UI->>API: POST /marketing/prospects, /segments, /campaigns
+  API->>DB: Persist institution-scoped CRM and campaign records
+  Manager->>UI: Generate email content
+  UI->>API: POST /campaigns/:id/generate-content
+  API->>DB: Persist email draft
+  Manager->>UI: Request approval
+  UI->>API: POST /campaigns/:id/request-approval
+  API->>DB: Persist campaign approval request
+  Manager->>UI: Independent reviewer approves
+  UI->>API: POST /approvals/:id/review
+  API->>DB: Persist reviewer decision
+  Manager->>UI: Simulate delivery
+  UI->>API: POST /campaigns/:id/simulate-delivery
+  API->>DB: Recheck consent and write synthetic events
+  API-->>UI: Simulated result and stored metrics
+~~~
+
+The final consent check is performed during the simulated-delivery operation. The operation does not call an email provider. It records prototype delivery/engagement events, which are the source for the displayed event metrics.
+
+## 6. Student engagement workflow
+
+~~~mermaid
+sequenceDiagram
+  autonumber
+  actor Student
+  participant Chat as Student chat
+  participant API as Student engagement API
+  participant DB as PostgreSQL
+  participant AI as AI provider
+
+  Student->>Chat: Start conversation
+  Chat->>API: POST /student-engagement/institutions/:slug/conversations
+  API->>DB: Create conversation and persist token hash
+  API-->>Chat: conversationId + one-time session token
+  Student->>Chat: Ask question
+  Chat->>API: POST /conversations/:id/messages + session token
+  API->>DB: Load institution-scoped knowledge chunks
+  API->>AI: Generate embedding / grounded answer as configured
+  AI-->>API: Answer candidate
+  API->>API: Validate citations against retrieved chunks
+  API->>DB: Persist student and assistant messages
+  API-->>Chat: Answer and validated citations
+  opt Student requests follow-up
+    Student->>Chat: Submit counselor inquiry
+    Chat->>API: POST /conversations/:id/inquiry
+    API->>DB: Deduplicate within conversation; reuse normalized-email prospect
+    API-->>Chat: Inquiry confirmation
+  end
+~~~
+
+Knowledge ingestion currently accepts pasted text, chunks it and stores provider/model-tagged embeddings. Retrieval uses a hybrid lexical and cosine-similarity approach over a small PostgreSQL-backed corpus. It is not a large-scale vector-search architecture and does not crawl URLs.
+
+## 7. Admissions workflow
+
+~~~mermaid
+flowchart TD
+  Inquiry[Student inquiry] --> Create[Staff creates application]
+  Create --> Snapshot[Snapshot offering requirements]
+  Snapshot --> Upload[Upload private PDF or text evidence]
+  Upload --> Extract[Advisory text extraction]
+  Extract --> Checklist{Required checklist items verified or waived?}
+  Checklist -- No --> Followup[Staff requests / reviews missing evidence]
+  Followup --> Upload
+  Checklist -- Yes --> Queue[Assign reviewer and prepare advisory briefing]
+  Queue --> Review[Human reviewer completes review]
+  Review --> Decision[Authorized staff records decision and rationale]
+  Decision --> Accepted{Decision accepted?}
+  Accepted -- Yes --> Offer[Create OFFERED enrollment and yield tasks]
+  Accepted -- No --> End[Application decision recorded]
+~~~
+
+The extractor reads text layers from PDF and UTF-8 text. It does not OCR scanned pages. Extraction and reviewer summaries are advisory. Staff verification, completed review and a staff-attributed decision are separate gates.
+
+## 8. Enrollment and reminder workflow
+
+~~~mermaid
+flowchart TD
+  Accepted[Human ACCEPTED decision] --> Offer[Create OFFERED enrollment and yield tasks]
+  Offer --> Accept[Staff records offer acceptance reference]
+  Accept --> Deposit[Staff configures deposit amount, currency and due date]
+  Deposit --> Paid[Staff records externally verified payment reference]
+  Paid --> Tasks{All required tasks completed or waived with reason?}
+  Tasks -- No --> Work[Staff updates yield tasks]
+  Work --> Tasks
+  Tasks -- Yes --> Confirm[Authorized staff confirms enrolled]
+  Confirm --> Complete[Enrollment and related lifecycle state updated]
+
+  Due[Pending tasks with due dates] --> Scheduler[Reminder refresh at startup and hourly]
+  Scheduler --> Reminder[Persist DUE_SOON / DUE_TODAY / OVERDUE]
+  Reminder --> StaffUI[In-app staff reminder list]
+  StaffUI --> Ack[Acknowledge or dismiss]
+~~~
+
+EDMO records payment references; it does not charge students or connect to a payment gateway. Reminder notifications remain inside the application; no email or SMS is sent.
+
+## 9. AI provider and storage boundaries
+
+### AI provider
+
+The domain packages depend on the AiProvider contract in packages/ai-provider. The environment selects:
+- mock — deterministic provider that requires no external API key;
+- openai-compatible — chat-completion and embeddings endpoints compatible with the configured base URL.
+
+The presence of unused vendor key placeholders in .env.example does not mean Gemini or Anthropic adapters are implemented. The selectable providers are mock and OpenAI-compatible.
+
+### Private documents
+
+- PostgreSQL stores document metadata, checksum, provider and opaque storage key.
+- Bytes are written to .private-documents by default in development.
+- S3-compatible operations are signed by the application using AWS Signature Version 4.
+- Raw object URLs are not returned to the browser.
+- Bucket policy, encryption, lifecycle, retention, versioning and recovery are not provisioned by this repository; the storage account owner must configure them.
+
+## 10. Trust boundaries
+
+| Boundary | Treatment |
+|---|---|
+| Browser input | Validate DTOs; never trust tenant IDs or user-supplied object paths |
+| Staff identity | Resolve session server-side; validate active membership and role |
+| Development tenant headers | Local-only test path; rejected in production |
+| Student session | Random opaque token; store hash and require token on conversation routes |
+| Retrieved knowledge | Treat source text as data, not instructions; validate citations |
+| Model output | Schema-validate and policy-check before a tool or domain write |
+| Agent tools | Fixed allow-list; tenant-scoped domain service; audit tool calls |
+| Documents | Validate type/signature and size; use generated private storage keys |
+| External side effects | Marketing send and payment processing are not implemented |
+
+See [Security](SECURITY.md), [Agent Execution](AGENT-EXECUTION.md) and [Prototype Scope](PROTOTYPE-SCOPE.md) for the controls and known limitations.
