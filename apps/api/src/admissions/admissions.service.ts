@@ -247,7 +247,7 @@ export class AdmissionsService {
     }
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const created = await this.prisma.$transaction(async (tx) => {
         const existing = await tx.application.findFirst({
           where: {
             institutionId,
@@ -256,6 +256,7 @@ export class AdmissionsService {
             status: { not: 'WITHDRAWN' },
           },
         });
+      return this.getApplication(institutionId, membershipId, created.id);
         if (existing) throw new ConflictException('This prospect already has an active application for the selected offering.');
         const lastAttempt = await tx.application.findFirst({
           where: { institutionId, prospectId: inquiry.prospectId, programOfferingId: offering.id },
@@ -302,7 +303,7 @@ export class AdmissionsService {
             summary: 'Application ' + applicationNumber + ' created for ' + offering.program.code + ' / ' + offering.cycle.name + '.',
           },
         });
-        return this.getApplication(institutionId, membershipId, application.id);
+        return application;
       });
     } catch (error) {
       if (error instanceof ConflictException) throw error;
