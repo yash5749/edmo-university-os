@@ -23,3 +23,24 @@ export function Button({
     />
   );
 }
+
+import type { AnchorHTMLAttributes } from 'react';
+
+type ButtonLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+};
+
+export function ButtonLink({
+  className = '',
+  variant = 'secondary',
+  size = 'md',
+  ...props
+}: ButtonLinkProps) {
+  return (
+    <a
+      className={`ui-button ui-button--${variant} ui-button--${size} ${className}`.trim()}
+      {...props}
+    />
+  );
+}
