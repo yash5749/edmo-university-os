@@ -397,6 +397,7 @@ export class MarketingService {
       segment,
       totalMatches: await this.countSegmentMembers(institutionId, objectValue(segment.definition)),
       returned: prospects.length,
+      truncated: prospects.length === 200 && await this.countSegmentMembers(institutionId, objectValue(segment.definition)) > 200,
       consented: eligible.length,
       suppressed: prospects.length - eligible.length,
       prospects: prospects.map((prospect) => ({
@@ -568,10 +569,11 @@ export class MarketingService {
       });
     }
     return {
-      total: prospects.length,
+      total: totalMatches,
+      returned: prospects.length,
       eligible,
       suppressed: prospects.length - eligible,
-      truncated: prospects.length === 500,
+      truncated: totalMatches > prospects.length,
     };
   }
 
@@ -602,6 +604,9 @@ export class MarketingService {
       throw new BadRequestException('Generate and save a complete email draft before requesting approval.');
     }
     const audience = await this.resolveSegmentRecipients(institutionId, campaign.id, campaign.audienceSegmentId);
+    if (audience.truncated) {
+      throw new BadRequestException('This audience exceeds the 500-recipient prototype limit. Narrow the segment before requesting approval.');
+    }
     if (audience.eligible === 0) throw new BadRequestException('No recipients currently have granted email marketing consent.');
     const pending = await this.prisma.campaignApproval.findFirst({
       where: { institutionId, campaignId, status: 'PENDING' },
@@ -711,7 +716,6 @@ export class MarketingService {
     const before = await this.prisma.campaignEvent.count({
       where: { institutionId, campaignId, eventType: 'DELIVERED' },
     });
-    await this.resolveSegmentRecipients(institutionId, campaign.id, campaign.audienceSegmentId);
     const members = await this.prisma.campaignAudienceMember.findMany({
       where: { institutionId, campaignId, status: 'SELECTED' },
       select: { id: true, prospectId: true, contactedAt: true },
@@ -719,6 +723,7 @@ export class MarketingService {
 
     let processedWithConsent = 0;
     let suppressedDuringFinalCheck = 0;
+    let idempotentRecipientsSkipped = 0;
     for (const member of members) {
       const wasCreated = await this.prisma.$transaction(async (tx) => {
         // Re-read consent inside the same serializable transaction as the simulated event.
@@ -739,7 +744,7 @@ export class MarketingService {
               consentCheckedAt: new Date(),
             },
           });
-          return false;
+          return 'SUPPRESSED' as const;
         }
 
         const sentKey = 'simulated:' + campaignId + ':' + member.prospectId + ':sent:v1';
@@ -775,11 +780,12 @@ export class MarketingService {
             suppressionReason: null,
           },
         });
-        return !existingDelivery;
+        return existingDelivery ? 'DUPLICATE' as const : 'CREATED' as const;
       }, { isolationLevel: 'Serializable' });
 
-      if (wasCreated) processedWithConsent += 1;
-      else if (wasCreated === false) suppressedDuringFinalCheck += 1;
+      if (wasCreated === 'CREATED') processedWithConsent += 1;
+      else if (wasCreated === 'SUPPRESSED') suppressedDuringFinalCheck += 1;
+      else idempotentRecipientsSkipped += 1;
     }
 
     const after = await this.prisma.campaignEvent.count({
@@ -798,6 +804,7 @@ export class MarketingService {
       recipientsConsidered: members.length,
       deliveryEventsCreated: Math.max(0, after - before),
       newRecipientsProcessed: processedWithConsent,
+      idempotentRecipientsSkipped,
       suppressedDuringFinalConsentCheck: suppressedDuringFinalCheck,
       suppressedTotal: suppressed,
       externalMessagesSent: 0,
@@ -822,17 +829,19 @@ export class MarketingService {
       }),
       this.prisma.campaignEvent.findMany({
         where: { institutionId, campaignId },
-        select: { eventType: true, occurredAt: true },
+        select: { eventType: true, prospectId: true, occurredAt: true },
         orderBy: { occurredAt: 'asc' },
       }),
     ]);
     const counts: Record<string, number> = {};
     for (const event of events) counts[event.eventType] = (counts[event.eventType] ?? 0) + 1;
-    const delivered = counts.DELIVERED ?? 0;
-    const opens = counts.OPENED ?? 0;
-    const clicks = counts.CLICKED ?? 0;
-    const bounces = counts.BOUNCED ?? 0;
-    const unsubscribes = counts.UNSUBSCRIBED ?? 0;
+    const uniqueRecipients = (eventType: string) =>
+      new Set(events.filter((event) => event.eventType === eventType).map((event) => event.prospectId)).size;
+    const delivered = uniqueRecipients('DELIVERED');
+    const opens = uniqueRecipients('OPENED');
+    const clicks = uniqueRecipients('CLICKED');
+    const bounces = uniqueRecipients('BOUNCED');
+    const unsubscribes = uniqueRecipients('UNSUBSCRIBED');
     return {
       campaign,
       audience: {
@@ -910,7 +919,7 @@ export class MarketingService {
         }
       }
 
-      return tx.campaignEvent.create({
+      const event = await tx.campaignEvent.create({
         data: {
           institutionId,
           campaignId,
@@ -921,6 +930,17 @@ export class MarketingService {
           metadata: { mode: 'SIMULATED' },
         },
       });
+      if (eventType === 'UNSUBSCRIBED') {
+        await tx.campaignAudienceMember.updateMany({
+          where: { institutionId, campaignId, prospectId },
+          data: {
+            status: 'SUPPRESSED',
+            suppressionReason: 'MARKETING_CONSENT_REVOKED_BY_UNSUBSCRIBE',
+            consentCheckedAt: new Date(),
+          },
+        });
+      }
+      return event;
     });
   }
 
