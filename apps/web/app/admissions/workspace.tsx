@@ -685,7 +685,7 @@ export default function AdmissionsWorkspace() {
                   </div>
                   <span className="ad-chip">SUPERVISED AGENT</span>
                 </div>
-                <form className="ad-create-form" onSubmit={startAdmissionsAgent}>
+                <form className="ad-agent-form" onSubmit={startAdmissionsAgent}>
                   <label className="ad-agent-objective">
                     <span>Admissions objective</span>
                     <textarea
