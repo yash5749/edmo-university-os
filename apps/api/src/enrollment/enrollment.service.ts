@@ -177,10 +177,16 @@ export class EnrollmentService {
     await this.prisma.$transaction(async (tx) => {
       await tx.enrollment.update({ where: { id: row.id }, data: { status: 'OFFER_ACCEPTED', offerAcceptedAt: new Date(), offerAcceptanceReference: reference } });
       const task = row.tasks[0];
-      if (task) await tx.enrollmentTask.update({
-        where: { id: task.id },
-        data: { status: 'COMPLETED', completedAt: new Date(), completedByMembershipId: staff.id, notes: 'Acceptance reference: ' + reference },
-      });
+      if (task) {
+        await tx.enrollmentTask.update({
+          where: { id: task.id },
+          data: { status: 'COMPLETED', completedAt: new Date(), completedByMembershipId: staff.id, notes: 'Acceptance reference: ' + reference },
+        });
+        await tx.enrollmentReminder.updateMany({
+          where: { institutionId, enrollmentTaskId: task.id, status: 'PENDING' },
+          data: { status: 'DISMISSED' },
+        });
+      }
       const application = await tx.application.findUniqueOrThrow({ where: { id: row.applicationId }, select: { prospectId: true } });
       await tx.interaction.create({
         data: { institutionId, prospectId: application.prospectId, eventKey: 'enrollment-offer-accepted:' + row.id, channel: 'OTHER', direction: 'INTERNAL', subject: 'Applicant accepted admission offer', summary: 'Acceptance recorded by ' + staff.user.displayName + '. Reference ' + reference + '.' },
@@ -278,6 +284,10 @@ export class EnrollmentService {
     if (incomplete.length) throw new ConflictException('Complete or waive the remaining tasks: ' + incomplete.map((task) => task.title).join(', '));
     await this.prisma.$transaction(async (tx) => {
       await tx.enrollment.update({ where: { id: row.id }, data: { status: 'ENROLLED', enrolledAt: new Date(), enrolledByMembershipId: staff.id } });
+      await tx.enrollmentReminder.updateMany({
+        where: { institutionId, enrollmentTask: { enrollmentId: row.id }, status: 'PENDING' },
+        data: { status: 'DISMISSED' },
+      });
       await tx.application.update({ where: { id: row.applicationId }, data: { status: 'ENROLLED' } });
       await tx.prospect.updateMany({ where: { institutionId, id: row.application.prospectId }, data: { stage: 'ENROLLED' } });
       await tx.interaction.create({
