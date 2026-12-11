@@ -530,15 +530,22 @@ export class StudentEngagementService {
       if (parsed.protocol !== 'https:') throw new BadRequestException('Only HTTPS source references are allowed.');
     }
     const digest = hash(JSON.stringify({ title, sourceType: input.sourceType, sourceUrl, content }));
+    const legacyDigest = hash(content);
     const duplicate = await this.prisma.knowledgeSource.findFirst({
-      where: { institutionId, contentHash: digest },
+      where: { institutionId, OR: [{ contentHash: digest }, { contentHash: legacyDigest }] },
     });
     if (duplicate) {
       const source = duplicate.status === 'ACTIVE'
         ? duplicate
         : await this.prisma.$transaction(async (tx) => {
             await tx.knowledgeSource.updateMany({
-              where: { institutionId, title: duplicate.title, status: 'ACTIVE', id: { not: duplicate.id } },
+              where: {
+                institutionId,
+                title: duplicate.title,
+                sourceType: duplicate.sourceType,
+                status: 'ACTIVE',
+                id: { not: duplicate.id },
+              },
               data: { status: 'ARCHIVED' },
             });
             return tx.knowledgeSource.update({
