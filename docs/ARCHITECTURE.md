@@ -81,18 +81,18 @@ The S3-compatible adapter is implemented, but a real cloud bucket is not provisi
 - Redis/BullMQ transports asynchronous agent start/resume and reminder refresh jobs.
 - LangGraph's PostgresSaver stores graph checkpoints in PostgreSQL, keyed by the AgentRun ID/thread ID. BullMQ is not the graph checkpoint store.
 
-## 4. Supervised agentic marketing research
+## 4. Supervised department agent workflows
 
-The implemented agent is one supervised marketing research workflow. It is not a general multi-department agent framework and does not delegate admissions decisions, payments or outbound communication.
+EDMO implements two supervised LangGraph workflows selected by the persisted AgentRun.workflowType: MARKETING_RESEARCH or ADMISSIONS_REVIEW. Both use the same NestJS run API, BullMQ start/resume queue, PostgreSQL AgentRun/AgentTask/AgentToolCall/AgentApprovalRequest records and PostgresSaver checkpoints. Their tool registries and role policies remain separate.
 
-### Agent execution sequence
+### 4.1 Marketing Research Copilot
 
 ~~~mermaid
 flowchart TD
-  A["Marketing manager submits objective in AI Marketing Copilot"] --> B["API validates staff context and idempotency key"]
-  B --> C["Persist AgentRun and enqueue BullMQ start job"]
-  C --> D["Worker invokes LangGraph using AgentRun checkpoint thread"]
-  D --> E["LLM selects programme, audience segment and market queries"]
+  A["Marketing manager submits objective in AI Marketing Copilot"] --> B["API validates marketing role, staff context and idempotency"]
+  B --> C["Persist MARKETING_RESEARCH AgentRun and enqueue BullMQ job"]
+  C --> D["Worker selects marketing LangGraph"]
+  D --> E["LLM selects programme, audience segment and search queries"]
   E --> F["Execute university, CRM audience and Tavily search tools"]
   F --> G["Persist tool outputs and source evidence"]
   G --> H["LLM observes evidence and assesses gaps"]
@@ -103,26 +103,65 @@ flowchart TD
   K --> L["Persist proposal and approval request"]
   L --> M["Pause graph for independent reviewer"]
   M --> N{"Reviewer decision"}
-  N -->|Approved| O["Resume graph and atomically create campaign + email DRAFT"]
+  N -->|Approved| O["Resume and atomically create campaign + email DRAFT"]
   O --> P["Audit write and complete run"]
   N -->|Rejected| Q["Skip write and complete run"]
 ~~~
 
-**Registered tools**
+**Marketing tools**
 
 | Tool | Capability | Policy |
 |---|---|---|
-| university.list_programs | Read active programmes for the current institution | Read-only |
-| university.list_open_admission_cycles | Read open cycles for the current institution | Read-only |
-| market.search_web | Bounded Tavily Search API query returning source URLs, snippets and retrieval metadata | Read-only; citations validated against returned URLs |
-| marketing.analyze_audience | Aggregate institution-scoped CRM and email-consent analysis | Read-only; no prospect PII sent to the model |
+| university.list_programs | Read active programmes | Read-only |
+| university.list_open_admission_cycles | Read open cycles | Read-only |
+| market.search_web | Bounded Tavily search returning URLs/snippets/retrieval metadata | Read-only; cited URLs validated against results |
+| marketing.analyze_audience | Aggregate tenant CRM and latest email-marketing consent analysis | Read-only; no prospect PII passed to model |
 | marketing.create_campaign_draft | Create campaign and primary email message as DRAFT | Requires independent human approval |
 
-The graph makes multiple model calls: research planning, evidence reflection (including an optional bounded follow-up), and campaign synthesis. Tool outputs are persisted and passed to subsequent reasoning. The planner cannot add tools. Query, campaign fields, institution-owned segment IDs and cited URLs are validated. There is no arbitrary SQL, shell or unrestricted network tool. Sending and scheduling tools are not registered.
+The graph makes multiple model calls: research planning, evidence reflection (including an optional bounded follow-up), and campaign synthesis. Tool outputs are persisted and passed to subsequent reasoning. There is no arbitrary SQL, shell or unrestricted network tool. Sending and scheduling tools are not registered.
 
-Live agent execution requires an OpenAI-compatible LLM configuration and TAVILY_API_KEY. The default mock provider is deliberately rejected for live marketing agent runs. CI uses deterministic fixture implementations to verify orchestration and approval behavior; this does not validate live vendor connectivity or research quality.
+### 4.2 Admissions Review Copilot
 
-The API exposes create/list/get/review endpoints for agent runs. The Marketing workspace now exposes the AI Marketing Copilot prompt, task timeline, research findings/source links, proposal and approval controls.
+~~~mermaid
+flowchart TD
+  A["Admissions staff submits objective in Admissions AI Copilot"] --> B["API validates admissions role, staff context and idempotency"]
+  B --> C["Persist ADMISSIONS_REVIEW AgentRun and enqueue BullMQ job"]
+  C --> D["Worker selects admissions LangGraph"]
+  D --> E["LLM selects eligible application and active review"]
+  E --> F["Read review queue and sanitized application packet"]
+  F --> G["Persist tool outputs without applicant PII or document contents"]
+  G --> H["LLM drafts evidence-completeness briefing"]
+  H --> I["Compute deterministic readiness from checklist/document states"]
+  I --> J["Persist briefing proposal and approval request"]
+  J --> K["Pause graph for independent admissions reviewer"]
+  K --> L{"Reviewer decision"}
+  L -->|Approved| M["Resume and save reviewerSummary only"]
+  M --> N["Complete run; application/checklist/decision unchanged"]
+  L -->|Rejected| O["Skip write; review record unchanged"]
+~~~
+
+**Admissions tools**
+
+| Tool | Capability | Policy |
+|---|---|---|
+| admissions.list_review_queue | Read applications with active reviews and empty reviewerSummary | Read-only |
+| admissions.get_application_packet | Read programme/intake, checklist, document status and extraction metadata | Read-only; no applicant contact details or document content |
+| admissions.save_reviewer_briefing | Save advisory text to an active ApplicationReview reviewerSummary when empty | Requires independent approval |
+
+The admissions workflow cannot verify evidence, update checklist/document status, complete a human review, change application status or record an admission decision. The summary write is conditional on an active QUEUED/IN_PROGRESS review whose reviewerSummary is still empty.
+
+### 4.3 Shared authorization and execution policy
+
+- Workflow type is stored on AgentRun and selects the matching worker graph.
+- Marketing runs require INSTITUTION_ADMIN or MARKETING_MANAGER.
+- Admissions runs require INSTITUTION_ADMIN, ADMISSIONS_OFFICER or ADMISSIONS_REVIEWER.
+- The requester cannot approve their own proposal; the backend compares user IDs.
+- Tool inputs and tenant-owned IDs are validated. Every tool call is audited with an idempotency key.
+- Both graphs pause with LangGraph interrupt and resume from PostgreSQL checkpoints after approval/rejection.
+- Both live workflows require an OpenAI-compatible LLM. Marketing additionally requires TAVILY_API_KEY. The default mock provider is rejected for live agent runs.
+- CI uses deterministic model/search fixtures to verify execution and approval boundaries; it does not validate live provider connectivity or output quality.
+
+The Marketing workspace exposes the research Copilot, task timeline, cited sources, strategy/email proposal and approval controls. The Admissions workspace exposes the reviewer Copilot, task timeline, readiness classification, briefing and approval controls. Both show persisted run history.
 
 ## 5. Marketing workflow
 
@@ -232,10 +271,10 @@ EDMO records payment references; it does not charge students or connect to a pay
 ### AI provider
 
 The domain packages depend on the AiProvider contract in packages/ai-provider. The environment selects:
-- mock — deterministic provider that requires no external API key; it is rejected for live marketing agent runs;
-- openai-compatible — chat-completion and embeddings endpoints compatible with the configured base URL. The marketing agent uses this provider for planning, research reflection and campaign synthesis.
+- mock — deterministic provider that requires no external API key; it is rejected for both live agent workflows;
+- openai-compatible — chat-completion and embeddings endpoints compatible with the configured base URL. The marketing and admissions agents use this provider for their planning and synthesis calls.
 
-External market search is provided by a bounded Tavily Search API adapter configured with TAVILY_API_KEY. Search results are normalized to source URL, title, snippet, optional published date and retrieval timestamp.
+External market search for the marketing workflow is provided by a bounded Tavily Search API adapter configured with TAVILY_API_KEY. Search results are normalized to source URL, title, snippet, optional published date and retrieval timestamp. The admissions workflow uses institution data only and does not require Tavily.
 
 The presence of unused vendor key placeholders in .env.example does not mean Gemini or Anthropic adapters are implemented. The selectable providers are mock and OpenAI-compatible.
 
