@@ -1077,3 +1077,205 @@ label { color: #526075; font-size: 12px; font-weight: 600; }
 .ad-offering-row strong { color: #4059a8; font-size: 11px; }
 .ad-offering-row small { color: #8792a2; font-size: 10px; }
 .ad-footer { color: #8792a2; border-color: #edf0f4; font-size: 10px; }
+
+
+/* -------------------------------------------------------------------------- */
+/* Final readability and contrast normalization                              */
+/* This layer intentionally comes last to neutralize legacy 7–9px/dark rules. */
+/* -------------------------------------------------------------------------- */
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell) {
+  color: #344054;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* No informational copy should be rendered at the legacy 6–9px sizes. */
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(p, small, label, button, input, select, textarea, td, th, li) {
+  font-size: max(12px, .9em);
+  line-height: 1.5;
+}
+
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(h1, h2, h3, h4) {
+  color: #1d2939;
+  line-height: 1.25;
+}
+
+.edmo-workspace-route-content :is(.mk-panel, .ad-panel, .en-panel, .se-staff-panel, .ui-card, .panel)
+  :is(h2, h3, h4, p, small, strong, span, label, li, td, th, em) {
+  color: #344054 !important;
+}
+
+.edmo-workspace-route-content :is(.mk-panel, .ad-panel, .en-panel, .se-staff-panel, .ui-card, .panel)
+  :is(p, small, label, li, td, th) {
+  font-size: max(12px, .9em);
+  line-height: 1.55;
+}
+
+/* Explicitly muted copy remains muted, but never washed out on white. */
+.mk-shell .mk-panel-head p,
+.mk-shell .mk-footnote,
+.mk-shell .mk-row-main small,
+.mk-shell .mk-muted,
+.ad-shell .ad-title-row p,
+.ad-shell .ad-panel-head p,
+.ad-shell .ad-detail-head p,
+.ad-shell .ad-document-head small,
+.ad-shell .ad-check-main small,
+.ad-shell .ad-empty,
+.ad-shell .ad-footer,
+.en-shell .en-panel-head p,
+.en-shell .en-empty,
+.en-shell .en-footer,
+.en-shell .en-action-form p,
+.en-shell .en-task small,
+.en-shell .en-record-row small,
+.se-staff-shell .se-staff-panel-head p,
+.se-staff-shell .se-staff-row small,
+.se-staff-shell .se-staff-source small,
+.se-staff-shell .se-escalation-meta,
+.se-staff-shell .se-staff-empty {
+  color: #66758a !important;
+}
+
+/* Form values and native controls need their own foreground, not inherited white. */
+.edmo-workspace-route-content :is(.mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(input, select, textarea) {
+  color: #253247 !important;
+  background-color: #fff !important;
+  border-color: #d7deea;
+  caret-color: #354ea9;
+}
+.edmo-workspace-route-content :is(.mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(input, select, textarea)::placeholder {
+  color: #8b96a8 !important;
+  opacity: 1;
+}
+.edmo-workspace-route-content :is(.mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(button, a) {
+  text-decoration: none;
+}
+.edmo-workspace-route-content :is(.mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(button, a):focus-visible,
+.edmo-workspace-route-content :is(.mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(input, select, textarea):focus-visible {
+  outline: 3px solid rgba(70, 95, 196, .24);
+  outline-offset: 2px;
+}
+
+/* Reapply semantic colors after panel-level contrast normalization. */
+.mk-shell .mk-status,
+.mk-shell .mk-pill,
+.mk-shell .mk-count,
+.ad-shell .ad-status,
+.ad-shell .ad-chip,
+.ad-shell .ad-title-tag,
+.ad-shell .ad-check-mark,
+.ad-shell .ad-flag,
+.en-shell .en-status,
+.en-shell .en-chip,
+.en-shell .en-alert-count,
+.se-staff-shell .se-staff-tag,
+.se-staff-shell .se-staff-count,
+.se-staff-shell .se-staff-status {
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.ad-shell .ad-status.accepted,
+.ad-shell .ad-status.verified,
+.ad-shell .ad-status.waived,
+.ad-shell .ad-status.completed,
+.en-shell .en-status.enrolled,
+.en-shell .en-status.deposit_paid,
+.en-shell .en-status.completed,
+.en-shell .en-status.acknowledged,
+.se-staff-shell .se-staff-status {
+  color: #146c50 !important;
+  background-color: #eaf6f1;
+}
+.ad-shell .ad-status.rejected,
+.ad-shell .ad-status.failed,
+.en-shell .en-status.overdue,
+.en-shell .en-status.cancelled {
+  color: #983d3d !important;
+  background-color: #fff0ef;
+}
+.ad-shell .ad-status.awaiting_documents,
+.ad-shell .ad-status.missing,
+.ad-shell .ad-status.needs_review,
+.en-shell .en-status.deposit_pending,
+.en-shell .en-status.offered,
+.en-shell .en-status.due_today {
+  color: #805719 !important;
+  background-color: #fbf3e4;
+}
+.ad-shell .ad-status.under_review,
+.ad-shell .ad-status.in_review,
+.ad-shell .ad-status.ready_for_review,
+.en-shell .en-status.confirmed {
+  color: #354b9c !important;
+  background-color: #edf1ff;
+}
+
+.mk-shell .mk-alert.error,
+.ad-shell .ad-alert.error,
+.en-shell .en-alert.error,
+.se-staff-shell .se-staff-alert.error {
+  color: #963838 !important;
+  background: #fff3f2;
+  border-color: #f1d2cf;
+}
+.mk-shell .mk-alert.success,
+.ad-shell .ad-alert.success,
+.en-shell .en-alert.success,
+.se-staff-shell .se-staff-alert.success {
+  color: #146c50 !important;
+  background: #eff9f4;
+  border-color: #cfe9db;
+}
+
+/* Text on the student-facing chat is separate from the staff shell. */
+.se-student-shell {
+  color: #344054;
+  font-size: 14px;
+}
+.se-student-shell :is(p, small, label, button, textarea) {
+  font-size: max(12px, .9em);
+  line-height: 1.55;
+}
+.se-student-shell .se-message-body { color: #344054; }
+.se-student-shell .se-message-label { color: #66758a; }
+.se-student-shell .se-chat-help,
+.se-student-shell .se-chat-help span,
+.se-student-shell .se-assurance small,
+.se-student-shell .se-student-footer { color: #66758a; }
+
+/* Keep footer and secondary metadata readable without competing with content. */
+.edmo-workspace-route-content :is(.home-footer, .mk-footer, .ad-footer, .en-footer, .se-staff-footer) {
+  color: #738096;
+  font-size: 11px;
+}
+
+/* Dense data layouts remain responsive instead of shrinking their text. */
+@media (max-width: 900px) {
+  .ad-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .edmo-workspace-route-content :is(.ad-stat-grid, .en-stat-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .edmo-workspace-route-content :is(.ad-content, .en-content, .mk-content, .se-staff-content, .home-content) {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .edmo-workspace-route-content :is(.ad-stat-grid, .en-stat-grid, .mk-stat-grid, .home-metric-grid) {
+    grid-template-columns: 1fr;
+  }
+  .edmo-workspace-route-content :is(.ad-footer, .en-footer, .mk-footer, .home-footer) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
