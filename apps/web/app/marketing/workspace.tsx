@@ -819,7 +819,7 @@ export default function MarketingWorkspace() {
                   <button className="mk-primary-button" disabled={!canManage || !segments.length || busyKey === 'create-campaign'}>Create campaign draft</button>
                 </form>
               </section>
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-studio-panel">
                 <div className="mk-panel-head"><div><h2>Campaign studio</h2><p>Generate, preview, request approval, simulate and measure</p></div><span className="mk-pill amber">SIMULATED</span></div>
                 <div className="mk-campaign-list">
                   {campaigns.map((campaign) => (
