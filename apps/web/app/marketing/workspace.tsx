@@ -656,7 +656,7 @@ export default function MarketingWorkspace() {
 
           {tab === 'campaigns' ? (
             <div className="mk-grid mk-campaign-workspace">
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-span-2 mk-copilot-panel">
                 <div className="mk-panel-head">
                   <div>
                     <h2>AI Marketing Copilot</h2>
