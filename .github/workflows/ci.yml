@@ -48,10 +48,10 @@ jobs:
           npm run db:seed
       - name: Verify synthetic university records
         run: npm run db:verify-seed
-      - name: Verify non-destructive preview baseline
-        run: npm run db:verify-preview-baseline
       - name: Build runtime workspaces for agent integration test
         run: npm run build:runtime-packages
+      - name: Verify non-destructive preview baseline
+        run: npm run db:verify-preview-baseline
       - name: Verify staff authentication and session revocation
         run: npm run verify:auth
       - name: Verify private document S3 storage adapter
