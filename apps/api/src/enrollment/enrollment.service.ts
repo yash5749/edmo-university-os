@@ -18,7 +18,6 @@ export class EnrollmentService {
   constructor(private readonly prisma: PrismaService) {}
 
   private async membership(institutionId: string, membershipId: string) {
-    if (process.env.NODE_ENV === 'production') throw new UnauthorizedException('Real authenticated-principal integration is required in production.');
     if (!institutionId || !membershipId) throw new UnauthorizedException('x-institution-id and x-membership-id are required.');
     const member = await this.prisma.institutionMembership.findFirst({
       where: { institutionId, id: membershipId, status: 'ACTIVE' },

@@ -138,9 +138,6 @@ export class StudentEngagementService {
   }
 
   private async getStaffMembership(institutionId: string, membershipId: string) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new UnauthorizedException('Student-engagement staff routes require authenticated principal integration; development headers are disabled in production.');
-    }
     if (!institutionId || !membershipId) {
       throw new UnauthorizedException('x-institution-id and x-membership-id are required in local development.');
     }

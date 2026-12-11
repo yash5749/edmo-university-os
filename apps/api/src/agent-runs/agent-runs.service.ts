@@ -17,11 +17,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 
 function assertDevelopmentContext(institutionId: string, membershipId: string): void {
-  if (process.env.NODE_ENV === 'production') {
-    throw new UnauthorizedException('Production agent routes require the authenticated principal integration; development headers are disabled.');
-  }
   if (!institutionId || !membershipId) {
-    throw new UnauthorizedException('x-institution-id and x-membership-id are required in local development.');
+    throw new UnauthorizedException('Authenticated staff institution context is required.');
   }
 }
 
