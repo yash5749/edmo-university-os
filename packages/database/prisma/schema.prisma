@@ -286,6 +286,18 @@ enum EnrollmentTaskStatus {
   WAIVED
 }
 
+enum EnrollmentReminderType {
+  DUE_SOON
+  DUE_TODAY
+  OVERDUE
+}
+
+enum EnrollmentReminderStatus {
+  PENDING
+  ACKNOWLEDGED
+  DISMISSED
+}
+
 enum AgentAutonomyLevel {
   COPILOT
   SUPERVISED
@@ -384,6 +396,10 @@ model InstitutionMembership {
   reviewedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalReviewer")
   createdKnowledgeSources KnowledgeSource[] @relation("KnowledgeSourceCreator")
   assignedCounselorEscalations CounselorEscalation[] @relation("CounselorEscalationAssignee")
+  recordedEnrollmentDeposits Enrollment[] @relation("EnrollmentDepositRecorder")
+  confirmedEnrollments Enrollment[] @relation("EnrollmentConfirmer")
+  completedEnrollmentTasks EnrollmentTask[] @relation("EnrollmentTaskCompleter")
+  acknowledgedEnrollmentReminders EnrollmentReminder[] @relation("EnrollmentReminderAcknowledger")
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
@@ -776,14 +792,21 @@ model Enrollment {
   institutionId String @db.Uuid
   applicationId String @db.Uuid
   status EnrollmentStatus @default(OFFERED)
+  offerAcceptedAt DateTime? @db.Timestamptz(6)
+  offerAcceptanceReference String? @db.VarChar(180)
   depositAmount Decimal? @db.Decimal(12, 2)
   depositCurrency String? @db.VarChar(3)
   depositDueAt DateTime? @db.Timestamptz(6)
   depositPaidAt DateTime? @db.Timestamptz(6)
+  depositReference String? @db.VarChar(180)
+  depositRecordedByMembershipId String? @db.Uuid
   enrolledAt DateTime? @db.Timestamptz(6)
+  enrolledByMembershipId String? @db.Uuid
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Restrict)
+  depositRecordedBy InstitutionMembership? @relation("EnrollmentDepositRecorder", fields: [institutionId, depositRecordedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  enrolledBy InstitutionMembership? @relation("EnrollmentConfirmer", fields: [institutionId, enrolledByMembershipId], references: [institutionId, id], onDelete: Restrict)
   tasks EnrollmentTask[]
   @@unique([institutionId, applicationId])
   @@unique([institutionId, id])
@@ -798,17 +821,42 @@ model EnrollmentTask {
   title String @db.VarChar(180)
   description String? @db.Text
   status EnrollmentTaskStatus @default(PENDING)
+  isRequired Boolean @default(true)
   dueAt DateTime? @db.Timestamptz(6)
   completedAt DateTime? @db.Timestamptz(6)
+  completedByMembershipId String? @db.Uuid
+  notes String? @db.Text
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   enrollment Enrollment @relation(fields: [institutionId, enrollmentId], references: [institutionId, id], onDelete: Cascade)
+  completedBy InstitutionMembership? @relation("EnrollmentTaskCompleter", fields: [institutionId, completedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  reminders EnrollmentReminder[]
   @@unique([institutionId, enrollmentId, code])
   @@unique([institutionId, id])
   @@index([institutionId, status, dueAt])
   @@map("enrollment_tasks")
 }
 
+
+
+model EnrollmentReminder {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  enrollmentTaskId String @db.Uuid
+  reminderType EnrollmentReminderType
+  status EnrollmentReminderStatus @default(PENDING)
+  remindAt DateTime @default(now()) @db.Timestamptz(6)
+  acknowledgedAt DateTime? @db.Timestamptz(6)
+  acknowledgedByMembershipId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  task EnrollmentTask @relation(fields: [institutionId, enrollmentTaskId], references: [institutionId, id], onDelete: Cascade)
+  acknowledgedBy InstitutionMembership? @relation("EnrollmentReminderAcknowledger", fields: [institutionId, acknowledgedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, enrollmentTaskId])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, remindAt])
+  @@map("enrollment_reminders")
+}
 
 model AgentRun {
   id String @id @default(uuid()) @db.Uuid
