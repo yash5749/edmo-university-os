@@ -12,8 +12,12 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   app.setGlobalPrefix('api');
+  const configuredWebOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+  const webOrigin = configuredWebOrigin.includes('://')
+    ? configuredWebOrigin
+    : 'https://' + configuredWebOrigin;
   app.enableCors({
-    origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+    origin: webOrigin,
     credentials: true,
   });
   app.useGlobalPipes(
