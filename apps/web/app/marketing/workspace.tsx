@@ -102,6 +102,7 @@ type AgentRun = {
   id: string;
   objective: string;
   requestedByMembershipId: string;
+  requestedBy?: { user?: { displayName?: string } };
   status: string;
   errorMessage?: string | null;
   tasks?: AgentRunTask[];
@@ -147,6 +148,7 @@ export default function MarketingWorkspace() {
   const [segments, setSegments] = useState<Segment[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [audience, setAudience] = useState<AudiencePreview | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
@@ -216,18 +218,20 @@ export default function MarketingWorkspace() {
       if (!response.ok) throw new Error(payload.message || 'Failed to load ' + path);
       return payload as T;
     };
-    const [dash, people, segmentRows, campaignRows, approvalRows] = await Promise.all([
+    const [dash, people, segmentRows, campaignRows, approvalRows, agentRows] = await Promise.all([
       call<Dashboard>('/marketing/dashboard'),
       call<Prospect[]>('/marketing/prospects'),
       call<Segment[]>('/marketing/segments'),
       call<Campaign[]>('/marketing/campaigns'),
       call<Approval[]>('/marketing/approvals'),
+      call<AgentRun[]>('/agent-runs'),
     ]);
     setDashboard(dash);
     setProspects(people);
     setSegments(segmentRows);
     setCampaigns(campaignRows);
     setApprovals(approvalRows);
+    setAgentRuns(agentRows);
     setCampaignForm((current) => ({
       ...current,
       audienceSegmentId: current.audienceSegmentId || segmentRows[0]?.id || '',
@@ -276,7 +280,10 @@ export default function MarketingWorkspace() {
     const runId = activeAgentRun.id;
     const timer = window.setInterval(() => {
       void api<AgentRun>('/agent-runs/' + runId)
-        .then((run) => setActiveAgentRun(run))
+        .then((run) => {
+          setActiveAgentRun(run);
+          setAgentRuns((current) => [run, ...current.filter((item) => item.id !== run.id)]);
+        })
         .catch((reason: unknown) => {
           setError(reason instanceof Error ? reason.message : 'Could not refresh agent execution.');
         });
@@ -388,9 +395,23 @@ export default function MarketingWorkspace() {
         { 'Idempotency-Key': 'marketing-ui-' + crypto.randomUUID() },
       );
       setActiveAgentRun(created);
+      setAgentRuns((current) => [created, ...current.filter((item) => item.id !== created.id)]);
       setNotice('Agent run queued. It will research the market, analyse the university audience and prepare a proposal.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not start the marketing agent.');
+    } finally {
+      setBusyKey('');
+    }
+  }
+
+  async function openAgentRun(runId: string) {
+    setBusyKey('open-agent-' + runId);
+    setError('');
+    try {
+      const run = await api<AgentRun>('/agent-runs/' + runId);
+      setActiveAgentRun(run);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not open the saved agent run.');
     } finally {
       setBusyKey('');
     }
@@ -644,6 +665,35 @@ export default function MarketingWorkspace() {
                   </div>
                   <small className="mk-muted">Live research requires AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY in the worker environment. Mock mode is deliberately rejected for live agent runs.</small>
                 </form>
+              </section>
+
+              <section className="mk-panel mk-span-2">
+                <div className="mk-panel-head">
+                  <div>
+                    <h2>Recent agent runs</h2>
+                    <p>Saved research sessions and pending campaign proposals</p>
+                  </div>
+                  <span className="mk-pill">{agentRuns.length} RUNS</span>
+                </div>
+                <div className="mk-list">
+                  {agentRuns.slice(0, 8).map((run) => (
+                    <button
+                      key={run.id}
+                      type="button"
+                      className={'mk-list-row clickable ' + (activeAgentRun?.id === run.id ? 'selected' : '')}
+                      onClick={() => void openAgentRun(run.id)}
+                      disabled={busyKey === 'open-agent-' + run.id}
+                    >
+                      <span className="mk-row-icon approval"><Sparkles size={16}/></span>
+                      <span className="mk-row-main">
+                        <strong>{run.objective}</strong>
+                        <small>{run.requestedBy?.user?.displayName ?? 'Marketing staff'} · {new Date(run.createdAt ?? Date.now()).toLocaleString()}</small>
+                      </span>
+                      <span className={'mk-status ' + run.status.toLowerCase()}>{prettyStatus(run.status)}</span>
+                    </button>
+                  ))}
+                  {agentRuns.length === 0 ? <div className="mk-empty">No agent runs yet. Submit an objective above to start research.</div> : null}
+                </div>
               </section>
 
               {activeAgentRun ? (
