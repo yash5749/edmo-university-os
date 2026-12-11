@@ -267,6 +267,26 @@ async function main(): Promise<void> {
     });
   } finally {
     if (applicationId) {
+      const testEnrollment = await prisma.enrollment.findFirst({
+        where: { institutionId, applicationId },
+        select: { id: true },
+      });
+      if (testEnrollment) {
+        const testTasks = await prisma.enrollmentTask.findMany({
+          where: { institutionId, enrollmentId: testEnrollment.id },
+          select: { id: true },
+        });
+        const testTaskIds = testTasks.map((task) => task.id);
+        if (testTaskIds.length) {
+          await prisma.enrollmentReminder.deleteMany({
+            where: { institutionId, enrollmentTaskId: { in: testTaskIds } },
+          });
+          await prisma.enrollmentTask.deleteMany({
+            where: { institutionId, id: { in: testTaskIds } },
+          });
+        }
+        await prisma.enrollment.deleteMany({ where: { institutionId, id: testEnrollment.id } });
+      }
       await prisma.applicationDecision.deleteMany({ where: { institutionId, applicationId } });
       await prisma.applicationReview.deleteMany({ where: { institutionId, applicationId } });
       await prisma.applicationChecklistItem.deleteMany({ where: { institutionId, applicationId } });
