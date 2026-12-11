@@ -14,7 +14,7 @@ The repository-root `render.yaml` provisions a low-cost preview in the Singapore
 | `edmo-database` | Free PostgreSQL | Persistent domain and LangGraph checkpoint data (temporary free plan) |
 | `edmo-cache` | Free Key Value | Redis-compatible BullMQ transport |
 
-The core API's public Render subdomain is disabled. The browser calls same-origin `/api/*` routes on the web service; Next.js proxies those requests to the core service's private `hostport`. This keeps the staff session cookie on the web origin and avoids exposing a second browser-facing API origin.
+The browser calls same-origin `/api/*` routes on the web service; Next.js proxies those requests to the core service's private `hostport`. This keeps the staff session cookie on the web origin. The `edmo-core` web service also has a public Render subdomain because disabling an `onrender.com` subdomain requires a custom domain; direct API access is therefore possible, but staff routes still require the server-side session and CORS is restricted to the web origin.
 
 The API and worker are co-located only to keep the first preview on free compute. `scripts/start-api-worker.mjs` starts both processes, applies migrations, verifies the Northstar fixture, seeds it only when missing/incomplete, and stops both processes together. Move the worker to a dedicated paid Render Background Worker before sustained usage or production.
 
