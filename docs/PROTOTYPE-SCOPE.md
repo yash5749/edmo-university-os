@@ -1,6 +1,6 @@
 # Prototype Scope and Delivery Statement
 
-**Status date:** 11 December 2026  
+**Status date:** 12 December 2026  
 **Product:** EDMO University OS  
 **Delivery classification:** Functional workflow prototype; not production-ready software
 
@@ -79,7 +79,7 @@ The demo institution, Northstar University, is fictional. Its Fall 2027 intake, 
 
 **Simulated / constrained**
 - Marketing campaign and email records remain DRAFT. No email is scheduled or delivered.
-- Research sources and model analysis are evidence for staff; the prototype does not independently verify external claims or university policy.
+- Research sources and model analysis are evidence for staff; the prototype does not independently verify external claims or university policy. A URL allow-list check proves that a source URL came from the search adapter, not that the claim is true. Dedicated prompt-injection defenses and live research-quality evaluations are not implemented.
 - Marketing reflection permits one bounded follow-up pass with at most two extra queries.
 - Admissions briefing saves only to an active review with an empty reviewerSummary. It does not change application status, checklist or document status, reviewer notes or admission decisions.
 - Admissions readiness classification is based on existing application checklist/document states; the agent does not inspect original document bytes.
@@ -89,6 +89,8 @@ The demo institution, Northstar University, is fictional. Its Fall 2027 intake, 
 - Arbitrary tools, unrestricted browser/URL access, SQL, shell, campaign sending, scheduling, ad spend, payment tools, scholarship actions or admission-decision tools.
 - Autonomous document authenticity verification, checklist verification, review completion or admission decisions.
 - Live campaign analytics or external provider delivery confirmation.
+- A live-provider acceptance/evaluation suite for model quality, source correctness, adversarial search content or prompt injection. CI uses deterministic fixtures and does not validate live LLM/Tavily behavior.
+- Complete per-model-call token/cost/latency tracing, operator cancellation/retry controls or per-tenant queue concurrency policies.
 
 ### 3.4 Marketing operations
 
