@@ -53,7 +53,8 @@ class VerificationAdmissionsAiProvider implements AiProvider {
         applicationNumber: string;
         review: { id: string };
       }>;
-      const selected = candidates[0];
+      const objective = request.metadata?.objective ?? '';
+      const selected = candidates.find((candidate) => objective.includes(candidate.applicationNumber)) ?? candidates[0];
       if (!selected) throw new Error('Admission verification requires a queued review candidate.');
       output = {
         summary: 'Inspect the seeded application evidence packet and prepare an advisory completeness briefing.',
