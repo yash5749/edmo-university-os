@@ -1,7 +1,7 @@
 # Security and Data Handling
 
 **Security posture:** prototype baseline; not approved for production student records  
-**Status date:** 11 December 2026
+**Status date:** 12 December 2026
 
 ## 1. Non-negotiable data rule
 
@@ -72,8 +72,10 @@ This repository does not establish compliance with FERPA, CAN-SPAM, TCPA or any 
 
 - Model output is not trusted until schema and policy validation.
 - Agent tools are fixed and allow-listed; the model cannot execute arbitrary SQL or shell commands.
-- Student knowledge content is treated as data, not as instructions.
-- Answer citations are checked against source chunks retrieved for that answer.
+- Student knowledge content and external market-search snippets are treated as untrusted data, not as instructions.
+- Marketing source URL checks confirm that a cited URL was returned by the search adapter; they do not independently verify the truth, freshness or completeness of the cited claim.
+- No dedicated prompt-injection classifier, content isolation layer or adversarial prompt-injection evaluation suite is currently implemented for external search results. Fixed tools, strict output parsing, URL allow-list checks and human approval reduce the available attack surface but are not a complete prompt-injection defense.
+- Agent tools are fixed and allow-listed; the model cannot add tools or execute arbitrary SQL, shell commands or unrestricted network requests.
 - Document extraction and reviewer summaries are advisory; they do not verify authenticity, eligibility or admission readiness.
 - Admission and final enrollment decisions require staff attribution and domain-state validation.
 
@@ -107,6 +109,9 @@ The following controls are not implemented or not independently verified:
 - Production TLS termination, network segmentation, WAF and security monitoring configuration.
 - Load, resilience, disaster-recovery and independent penetration testing.
 - Formal privacy impact assessment, data-processing agreements and regulatory review.
+- Complete per-model-call traces, token/cost/latency dashboards and operational alerts. The provider adapter returns request IDs and usage where available, but the agent workflow does not persist a complete model-invocation ledger.
+- A live agent-quality evaluation suite covering source correctness, unsupported claims, admission-briefing completeness and adversarial retrieved content.
+- Per-tenant queue concurrency policies and operator-facing cancellation/retry/recovery controls.
 
 ## 5. Operational warning
 
