@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ArrowUpRight, Check, CircleAlert, CircleCheck, CircleX, Layers3, LayoutDashboard, Megaphone, Sparkles, Users } from 'lucide-react';
 import { apiFetch, loadStaffContext } from '@/lib/api';
 
 type Membership = {
@@ -318,23 +319,23 @@ export default function MarketingWorkspace() {
   const selectedCampaign = campaigns.find((campaign) => campaign.id === selectedCampaignId) ?? null;
 
   return (
-    <main className="mk-shell">
+    <main className={'mk-shell mk-view-' + tab}>
       <aside className="mk-sidebar">
         <a className="mk-brand" href="/"><span className="mk-brand-mark">E</span><span>edmo<span className="mk-dot">.</span><small>UNIVERSITY OS</small></span></a>
         <div className="mk-tenant"><span className="mk-tenant-avatar">N</span><span><strong>{context?.institution.name ?? 'Northstar University'}</strong><small>Demo institution</small></span></div>
         <div className="mk-nav-label">WORKSPACE</div>
-        <a className="mk-nav-item" href="/"><span>▦</span>Overview</a>
-        <a className="mk-nav-item active" href="/marketing"><span>◈</span>Marketing operations</a>
+        <a className="mk-nav-item" href="/"><LayoutDashboard className="mk-nav-icon" size={17} strokeWidth={1.8} />Overview</a>
+        <a className="mk-nav-item active" href="/marketing"><Megaphone className="mk-nav-icon" size={17} strokeWidth={1.8} />Marketing operations</a>
         <div className="mk-nav-label">MARKETING</div>
         {([
-          ['overview', 'Overview', '▧'],
-          ['prospects', 'Prospect CRM', '◉'],
-          ['segments', 'Audience segments', '◎'],
-          ['campaigns', 'Campaign studio', '✳'],
-          ['approvals', 'Approval inbox', '✓'],
-        ] as const).map(([id, label, icon]) => (
+          { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+          { id: 'prospects', label: 'Prospect CRM', icon: Users },
+          { id: 'segments', label: 'Audience segments', icon: Layers3 },
+          { id: 'campaigns', label: 'Campaign studio', icon: Sparkles },
+          { id: 'approvals', label: 'Approval inbox', icon: Check },
+        ] as const).map(({ id, label, icon: Icon }) => (
           <button key={id} className={'mk-nav-item mk-nav-button ' + (tab === id ? 'active' : '')} onClick={() => setTab(id)}>
-            <span>{icon}</span>{label}
+            <Icon className="mk-nav-icon" size={17} strokeWidth={1.8} />{label}
             {id === 'approvals' && approvals.length > 0 ? <b>{approvals.length}</b> : null}
           </button>
         ))}
@@ -383,20 +384,6 @@ export default function MarketingWorkspace() {
             <article className="mk-stat"><span>Suppressed recipients</span><strong>{dashboard?.suppressedRecipients ?? '—'}</strong><small>Not eligible for marketing email</small></article>
           </section>
 
-          <div className="mk-tabbar">
-            {([
-              ['overview', 'Overview'],
-              ['prospects', 'Prospects'],
-              ['segments', 'Segments'],
-              ['campaigns', 'Campaigns'],
-              ['approvals', 'Approvals'],
-            ] as const).map(([id, label]) => (
-              <button key={id} className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>
-                {label}{id === 'approvals' && approvals.length > 0 ? <b>{approvals.length}</b> : null}
-              </button>
-            ))}
-          </div>
-
           {tab === 'overview' ? (
             <div className="mk-grid">
               <section className="mk-panel">
@@ -409,11 +396,11 @@ export default function MarketingWorkspace() {
                 <p className="mk-footnote">All events shown are stored in the campaign event table. Simulated sends never contact external recipients.</p>
               </section>
               <section className="mk-panel">
-                <div className="mk-panel-head"><div><h2>Recent campaigns</h2><p>Drafts, approvals and delivery status</p></div><button className="mk-text-button" onClick={() => setTab('campaigns')}>Open studio ↗</button></div>
+                <div className="mk-panel-head"><div><h2>Recent campaigns</h2><p>Drafts, approvals and delivery status</p></div><button className="mk-text-button" onClick={() => setTab('campaigns')}>Open studio <ArrowUpRight size={14}/></button></div>
                 <div className="mk-list">
                   {campaigns.slice(0, 4).map((campaign) => (
                     <button className="mk-list-row clickable" key={campaign.id} onClick={() => { setSelectedCampaignId(campaign.id); setTab('campaigns'); }}>
-                      <span className="mk-row-icon campaign">✳</span><span className="mk-row-main"><strong>{campaign.name}</strong><small>{campaign.segment.name} · {campaign.primaryChannel}</small></span><span className={'mk-status ' + campaign.status.toLowerCase()}>{prettyStatus(campaign.status)}</span>
+                      <span className="mk-row-icon campaign"><Sparkles size={16}/></span><span className="mk-row-main"><strong>{campaign.name}</strong><small>{campaign.segment.name} · {campaign.primaryChannel}</small></span><span className={'mk-status ' + campaign.status.toLowerCase()}>{prettyStatus(campaign.status)}</span>
                     </button>
                   ))}
                   {campaigns.length === 0 ? <div className="mk-empty">No campaigns yet. Create a draft in Campaign Studio.</div> : null}
@@ -422,9 +409,9 @@ export default function MarketingWorkspace() {
               <section className="mk-panel">
                 <div className="mk-panel-head"><div><h2>Consent is an eligibility rule</h2><p>Latest channel and purpose-specific decision wins</p></div><span className="mk-pill green">ENFORCED</span></div>
                 <div className="mk-policy-list">
-                  <div><span className="mk-check">✓</span><span><strong>Granted</strong><small>Eligible for marketing email when latest record is GRANTED.</small></span></div>
-                  <div><span className="mk-cross">×</span><span><strong>Denied or revoked</strong><small>Excluded from the audience and suppressed at delivery time.</small></span></div>
-                  <div><span className="mk-warn">!</span><span><strong>No consent record</strong><small>Suppressed by default. No implicit consent is inferred.</small></span></div>
+                  <div><span className="mk-check"><CircleCheck size={15}/></span><span><strong>Granted</strong><small>Eligible for marketing email when latest record is GRANTED.</small></span></div>
+                  <div><span className="mk-cross"><CircleX size={15}/></span><span><strong>Denied or revoked</strong><small>Excluded from the audience and suppressed at delivery time.</small></span></div>
+                  <div><span className="mk-warn"><CircleAlert size={15}/></span><span><strong>No consent record</strong><small>Suppressed by default. No implicit consent is inferred.</small></span></div>
                 </div>
               </section>
               <section className="mk-panel">
@@ -432,7 +419,7 @@ export default function MarketingWorkspace() {
                 <div className="mk-list">
                   {approvals.slice(0, 3).map((approval) => (
                     <div className="mk-list-row" key={approval.id}>
-                      <span className="mk-row-icon approval">!</span><span className="mk-row-main"><strong>{approval.campaign.name}</strong><small>Requested by {approval.requestedBy.user.displayName}</small></span>
+                      <span className="mk-row-icon approval"><CircleAlert size={16}/></span><span className="mk-row-main"><strong>{approval.campaign.name}</strong><small>Requested by {approval.requestedBy.user.displayName}</small></span>
                       <button className="mk-small-button" onClick={() => setTab('approvals')}>Review</button>
                     </div>
                   ))}
@@ -492,7 +479,7 @@ export default function MarketingWorkspace() {
                 <div className="mk-list">
                   {segments.map((segment) => (
                     <div className="mk-list-row" key={segment.id}>
-                      <span className="mk-row-icon segment">◎</span><span className="mk-row-main"><strong>{segment.name}</strong><small>{segment.description || 'Dynamic audience definition'}</small></span><span className="mk-count">{segment.previewCount} matches</span>
+                      <span className="mk-row-icon segment"><Layers3 size={16}/></span><span className="mk-row-main"><strong>{segment.name}</strong><small>{segment.description || 'Dynamic audience definition'}</small></span><span className="mk-count">{segment.previewCount} matches</span>
                       <button className="mk-small-button" onClick={() => void runAction('segment-preview', async () => {
                         const result = await api('/marketing/segments/' + segment.id + '/preview');
                         setNotice(JSON.stringify(result));
@@ -505,7 +492,7 @@ export default function MarketingWorkspace() {
           ) : null}
 
           {tab === 'campaigns' ? (
-            <div className="mk-grid">
+            <div className="mk-grid mk-campaign-workspace">
               <section className="mk-panel">
                 <div className="mk-panel-head"><div><h2>New campaign draft</h2><p>Email only · no external delivery</p></div><span className="mk-pill">DRAFT</span></div>
                 <form className="mk-form" onSubmit={createCampaign}>
@@ -521,7 +508,7 @@ export default function MarketingWorkspace() {
                 <div className="mk-campaign-list">
                   {campaigns.map((campaign) => (
                     <button key={campaign.id} className={'mk-campaign-card ' + (selectedCampaignId === campaign.id ? 'selected' : '')} onClick={() => setSelectedCampaignId(campaign.id)}>
-                      <span className="mk-row-icon campaign">✳</span><span className="mk-row-main"><strong>{campaign.name}</strong><small>{campaign.segment.name} · {campaign.primaryChannel}</small></span><span className={'mk-status ' + campaign.status.toLowerCase()}>{prettyStatus(campaign.status)}</span>
+                      <span className="mk-row-icon campaign"><Sparkles size={16}/></span><span className="mk-row-main"><strong>{campaign.name}</strong><small>{campaign.segment.name} · {campaign.primaryChannel}</small></span><span className={'mk-status ' + campaign.status.toLowerCase()}>{prettyStatus(campaign.status)}</span>
                     </button>
                   ))}
                 </div>
