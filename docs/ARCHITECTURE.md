@@ -88,41 +88,25 @@ The implemented agent graph is intentionally narrow. It is one supervised market
 ### Agent execution sequence
 
 ~~~mermaid
-sequenceDiagram
-  autonumber
-  actor Staff
-  participant API as NestJS API
-  participant DB as PostgreSQL
-  participant Q as Redis / BullMQ
-  participant W as Worker
-  participant G as LangGraph
-  participant LLM as AI provider
-
-  Staff->>API: POST /api/agent-runs + Idempotency-Key
-  API->>DB: Persist AgentRun
-  API->>Q: Enqueue start job
-  Q->>W: Deliver start job
-  W->>G: Invoke graph (thread_id = runId)
-  G->>LLM: Generate structured plan
-  LLM-->>G: Plan with allow-listed tools
-  G->>G: Validate schema and tool registry
-  G->>DB: Checkpoint plan and persist task/tool audit state
-  G->>DB: Read institution programmes and open cycles
-  G->>DB: Persist approval request
-  G-->>W: Interrupt at approval gate
-  W-->>Q: Job completes at pause; run status is WAITING_FOR_APPROVAL
-  Staff->>API: POST /api/agent-runs/:runId/approval
-  API->>DB: Validate independent reviewer and persist decision
-  API->>Q: Enqueue resume job
-  Q->>W: Deliver resume job
-  W->>G: Resume checkpoint with reviewer decision
-  alt Approved
-    G->>DB: Create marketing campaign in DRAFT
-    G->>DB: Persist successful tool call and completed run
-  else Rejected
-    G->>DB: Skip approval-gated write and complete rejected path
-  end
-  G-->>W: Final graph state
+flowchart TD
+  A["Staff submits an objective"] --> B["API validates staff session and idempotency key"]
+  B --> C["Persist AgentRun in PostgreSQL"]
+  C --> D["Queue start job in Redis and BullMQ"]
+  D --> E["Worker starts LangGraph with the run ID"]
+  E --> F["AI provider returns a structured plan"]
+  F --> G["Validate plan against the fixed tool allow list"]
+  G --> H["Run institution scoped read tools"]
+  H --> I["Persist approval request in PostgreSQL"]
+  I --> J["Pause graph and wait for a reviewer"]
+  J --> K["A different authorized staff member reviews"]
+  K --> L{"Approval decision"}
+  L -->|Approved| M["Queue resume job"]
+  M --> N["Resume graph from PostgreSQL checkpoint"]
+  N --> O["Create marketing campaign in DRAFT"]
+  O --> P["Audit tool call and complete run"]
+  L -->|Rejected| Q["Queue resume with rejection"]
+  Q --> R["Resume graph and skip the write"]
+  R --> S["Record rejected approval and complete run"]
 ~~~
 
 **Registered tools**
