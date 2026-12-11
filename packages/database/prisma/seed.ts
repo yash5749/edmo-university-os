@@ -76,24 +76,24 @@ async function main(): Promise<void> {
   }
 
   const prospectSpecs = [
-    { email: 'alex.johnson@example.test', firstName: 'Alex', lastName: 'Johnson', source: 'WEBSITE' as const, stage: 'APPLICANT' as const, city: 'Austin', stateProvince: 'Texas', ownerMembershipId: memberships[2].id },
-    { email: 'morgan.rivera@example.test', firstName: 'Morgan', lastName: 'Rivera', source: 'EVENT' as const, stage: 'ADMITTED' as const, city: 'Denver', stateProvince: 'Colorado', ownerMembershipId: memberships[2].id },
-    { email: 'taylor.chen@example.test', firstName: 'Taylor', lastName: 'Chen', source: 'SOCIAL_MEDIA' as const, stage: 'INQUIRY' as const, city: 'Seattle', stateProvince: 'Washington', ownerMembershipId: memberships[1].id },
+    { email: 'alex.johnson@example.test', firstName: 'Alex', lastName: 'Johnson', source: 'WEBSITE' as const, stage: 'INQUIRY' as const, city: 'Austin', stateProvince: 'Texas', interestedProgramCodes: ['BS-CS'], ownerMembershipId: memberships[2].id },
+    { email: 'morgan.rivera@example.test', firstName: 'Morgan', lastName: 'Rivera', source: 'EVENT' as const, stage: 'ENGAGED' as const, city: 'Denver', stateProvince: 'Colorado', interestedProgramCodes: ['BS-CS'], ownerMembershipId: memberships[2].id },
+    { email: 'taylor.chen@example.test', firstName: 'Taylor', lastName: 'Chen', source: 'SOCIAL_MEDIA' as const, stage: 'INQUIRY' as const, city: 'Seattle', stateProvince: 'Washington', interestedProgramCodes: ['BS-CS'], ownerMembershipId: memberships[1].id },
   ];
   const prospects = [];
   for (const p of prospectSpecs) {
     const emailNormalized = p.email.toLowerCase();
     prospects.push(await prisma.prospect.upsert({
       where: { institutionId_emailNormalized: { institutionId: institution.id, emailNormalized } },
-      update: { firstName: p.firstName, lastName: p.lastName, stage: p.stage, source: p.source, ownerMembershipId: p.ownerMembershipId },
-      create: { institutionId: institution.id, email: p.email, emailNormalized, firstName: p.firstName, lastName: p.lastName, source: p.source, stage: p.stage, city: p.city, stateProvince: p.stateProvince, countryCode: 'US', ownerMembershipId: p.ownerMembershipId },
+      update: { firstName: p.firstName, lastName: p.lastName, stage: p.stage, source: p.source, interestedProgramCodes: p.interestedProgramCodes, ownerMembershipId: p.ownerMembershipId },
+      create: { institutionId: institution.id, email: p.email, emailNormalized, firstName: p.firstName, lastName: p.lastName, source: p.source, stage: p.stage, city: p.city, stateProvince: p.stateProvince, countryCode: 'US', interestedProgramCodes: p.interestedProgramCodes, ownerMembershipId: p.ownerMembershipId },
     }));
   }
 
   const segment = await prisma.audienceSegment.upsert({
     where: { institutionId_code: { institutionId: institution.id, code: 'CS_FALL_2027_INTERESTED' } },
-    update: { name: 'Fall 2027 Computer Science prospects' },
-    create: { institutionId: institution.id, code: 'CS_FALL_2027_INTERESTED', name: 'Fall 2027 Computer Science prospects', description: 'Synthetic segment only.', definition: { programCode: 'BS-CS', admissionCycle: 'Fall 2027', stages: ['NEW', 'INQUIRY', 'ENGAGED'] }, createdByMembershipId: memberships[1].id },
+    update: { name: 'Fall 2027 Computer Science prospects', definition: { programCodes: ['BS-CS'], admissionCycleLabel: 'Fall 2027', stages: ['NEW', 'INQUIRY', 'ENGAGED'] } },
+    create: { institutionId: institution.id, code: 'CS_FALL_2027_INTERESTED', name: 'Fall 2027 Computer Science prospects', description: 'Synthetic segment only.', definition: { programCodes: ['BS-CS'], admissionCycleLabel: 'Fall 2027', stages: ['NEW', 'INQUIRY', 'ENGAGED'] }, createdByMembershipId: memberships[1].id },
   });
 
   const campaign = await prisma.campaign.upsert({

@@ -67,6 +67,28 @@ export class MockAiProvider implements AiProvider {
   async generateStructured<TOutput, TSchema = unknown>(
     request: StructuredGenerationRequest<TSchema>,
   ): Promise<AiGenerationResult<TOutput>> {
+    if (request.schemaName === 'edmo_campaign_content_v1') {
+      const campaignName = request.metadata?.campaignName ?? 'Northstar programme';
+      const objective = request.metadata?.objective ?? 'Introduce prospective students to this programme.';
+      return {
+        output: {
+          subject: 'Explore ' + campaignName + ' at Northstar University',
+          bodyText:
+            'Hello,\n\n' +
+            'Discover what makes ' + campaignName + ' worth exploring. ' +
+            objective +
+            '\n\nOur admissions team can help you understand programme options and the application process. ' +
+            'Learn more through the university website or contact the admissions office.\n\n' +
+            'You are receiving this message because you granted email marketing permission. ' +
+            'To stop receiving marketing emails, update your communication preferences.\n\n' +
+            'Northstar University Admissions',
+        } as TOutput,
+        provider: this.name,
+        model: 'edmo-deterministic-mock',
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
+    }
+
     if (request.schemaName !== 'edmo_marketing_agent_plan_v1') {
       throw new Error('Mock provider does not implement schema: ' + request.schemaName);
     }

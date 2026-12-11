@@ -376,6 +376,8 @@ model InstitutionMembership {
   assignedReviews ApplicationReview[] @relation("ReviewAssignee")
   requestedAgentRuns AgentRun[] @relation("AgentRunRequester")
   reviewedAgentApprovals AgentApprovalRequest[] @relation("AgentApprovalReviewer")
+  requestedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalRequester")
+  reviewedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalReviewer")
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
@@ -469,6 +471,7 @@ model Prospect {
   email String @db.VarChar(320)
   emailNormalized String @db.VarChar(320)
   phone String? @db.VarChar(40)
+  interestedProgramCodes String[] @default([])
   countryCode String? @db.VarChar(2)
   stateProvince String? @db.VarChar(100)
   city String? @db.VarChar(100)
@@ -567,6 +570,7 @@ model Campaign {
   institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   segment AudienceSegment @relation(fields: [institutionId, audienceSegmentId], references: [institutionId, id], onDelete: Restrict)
   creator InstitutionMembership @relation("CampaignCreator", fields: [institutionId, createdByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  approvals CampaignApproval[]
   audienceMembers CampaignAudienceMember[]
   messages CampaignMessage[]
   events CampaignEvent[]
@@ -584,6 +588,8 @@ model CampaignAudienceMember {
   status AudienceMemberStatus @default(SELECTED)
   selectedAt DateTime @default(now()) @db.Timestamptz(6)
   contactedAt DateTime? @db.Timestamptz(6)
+  suppressionReason String? @db.Text
+  consentCheckedAt DateTime? @db.Timestamptz(6)
   campaign Campaign @relation(fields: [institutionId, campaignId], references: [institutionId, id], onDelete: Cascade)
   prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Cascade)
   @@unique([institutionId, campaignId, prospectId])
@@ -891,4 +897,27 @@ model AgentApprovalRequest {
   @@unique([institutionId, id])
   @@index([institutionId, status, requestedAt])
   @@map("agent_approval_requests")
+}
+
+
+model CampaignApproval {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  campaignId String @db.Uuid
+  requestedByMembershipId String @db.Uuid
+  reviewedByMembershipId String? @db.Uuid
+  status AgentApprovalStatus @default(PENDING)
+  decisionReason String? @db.Text
+  payload Json?
+  requestedAt DateTime @default(now()) @db.Timestamptz(6)
+  reviewedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  campaign Campaign @relation(fields: [institutionId, campaignId], references: [institutionId, id], onDelete: Cascade)
+  requestedBy InstitutionMembership @relation("CampaignApprovalRequester", fields: [institutionId, requestedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  reviewedBy InstitutionMembership? @relation("CampaignApprovalReviewer", fields: [institutionId, reviewedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, id])
+  @@index([institutionId, campaignId, requestedAt])
+  @@index([institutionId, status, requestedAt])
+  @@map("campaign_approvals")
 }
