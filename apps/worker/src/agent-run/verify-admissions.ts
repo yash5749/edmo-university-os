@@ -134,7 +134,7 @@ async function main(): Promise<void> {
         prospectId: sourceApplication.prospectId,
         programOfferingId: sourceApplication.programOfferingId,
         source: 'MANUAL',
-        attemptNumber: Math.floor(Math.random() * 1000000) + 100,
+        attemptNumber: suffix === 'APPROVE' ? 999998 : 999999,
         status: 'AWAITING_DOCUMENTS',
         submittedAt: new Date(),
         checklistItems: {
