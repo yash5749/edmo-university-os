@@ -1,48 +1,98 @@
-# Milestone 3: Agent Execution Engine
+# Supervised Agent Execution
 
-## Scope
+**Implemented workflow:** one supervised marketing-planning path  
+**Runtime:** NestJS API + BullMQ + LangGraph.js + PostgreSQL checkpointing  
+**Status date:** 11 December 2026
 
-This milestone implements one supervised marketing workflow end-to-end. A staff member submits a natural-language objective. The planner receives institution-scoped academic, cycle and audience context and returns a structured plan. A fixed registry validates each planned task. Read tools execute and are audited. A proposed campaign draft interrupts the graph until a different authorized reviewer approves or rejects it. Only approval permits the campaign draft tool to run.
+## 1. Scope
 
-No email, SMS or social messages are sent. Scheduling, audience delivery, ad spend and admissions decisions are out of scope.
+A staff member submits a natural-language objective. The planner receives institution-scoped academic, cycle and audience context and returns a structured plan. The plan is validated against a fixed schema and tool allow-list. Read tools execute and are audited. A proposed campaign draft pauses for a different authorized reviewer. Only approval permits the draft tool to run.
 
-## Runtime responsibilities
+This is not a general multi-department autonomous system. The current graph supports at most one approval-gated write per run, and that write only creates a campaign with DRAFT status.
 
-- **NestJS API:** validates local membership context, creates runs idempotently, exposes status/audit, and records reviewer decisions.
-- **BullMQ:** transports start/resume jobs and retries delivery.
-- **LangGraph.js:** plans, executes read tasks, interrupts for approval, resumes and finalizes.
-- **PostgresSaver:** persists graph checkpoints in PostgreSQL, keyed by AgentRun UUID.
-- **Prisma domain models:** durable run/task/tool/approval audit records.
-- **AiProvider:** deterministic mock by default, or an OpenAI-compatible HTTP adapter.
+## 2. Runtime responsibilities
 
-## Registered tools
+| Component | Responsibility |
+|---|---|
+| NestJS API | Validates staff context, creates runs idempotently, exposes run status/tool audit and records reviewer decisions |
+| BullMQ | Transports start/resume jobs and delivery retries |
+| LangGraph.js | Plans tasks, executes reads, interrupts for approval, resumes and finalizes |
+| PostgresSaver | Persists graph checkpoints in PostgreSQL using AgentRun ID as thread ID |
+| Prisma domain models | Store AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest |
+| AiProvider | Deterministic mock by default or OpenAI-compatible HTTP provider |
+
+BullMQ is job transport. PostgreSQL stores both application-level agent audit records and LangGraph checkpoints.
+
+## 3. Registered tools
 
 | Tool | Capability | Approval |
 |---|---|---|
-| \`university.list_programs\` | Read active programmes for the current institution | No |
-| \`university.list_open_admission_cycles\` | Read open cycles for the current institution | No |
-| \`marketing.create_campaign_draft\` | Create a campaign with status \`DRAFT\` | Required |
+| university.list_programs | Read active programmes for the current institution | No |
+| university.list_open_admission_cycles | Read open cycles for the current institution | No |
+| marketing.create_campaign_draft | Create a campaign with DRAFT status | Required |
 
-The planner cannot add tools. Inputs are independently checked against a hard-coded allow-list, campaign types/channels, and the current institution's audience segment IDs. No SQL tool exists.
+The planner cannot add tools. Tool name, arguments, campaign type/channel and audience segment IDs are validated independently of model output. There is no SQL, shell, arbitrary URL, sending, scheduling, ad-spend, payment or admissions-decision tool.
 
-## API development context
+## 4. Execution lifecycle
 
-Local prototype requests use \`x-institution-id\` and \`x-membership-id\`; run creation also requires \`Idempotency-Key\`. The API resolves these identifiers to an active membership and verifies the required role. Production mode rejects header-based agent requests. A real authenticated principal/session integration is required before deployment.
+1. A staff member submits an objective with an Idempotency-Key.
+2. The API persists an AgentRun and dispatches a BullMQ start job.
+3. The worker invokes the LangGraph graph using AgentRun ID as the checkpoint thread ID.
+4. The selected AiProvider returns a structured task plan.
+5. The graph validates every task against the fixed tool registry.
+6. Institution-scoped programme/cycle read tools execute and are audited.
+7. The graph persists an approval request and interrupts before the campaign draft write.
+8. A different authorized staff member approves or rejects.
+9. The API persists the review decision and dispatches a resume job.
+10. On approval, the campaign draft tool executes through the domain service; on rejection, the write is skipped.
+11. Task, tool-call, approval and run state are persisted.
 
-## Local end-to-end verification
+## 5. API surface
 
-After installing dependencies, applying migrations and seeding Northstar University:
+All endpoints use the /api prefix and staff context.
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | /api/agent-runs | Create a supervised run; requires Idempotency-Key |
+| GET | /api/agent-runs | List institution-scoped runs |
+| GET | /api/agent-runs/:runId | Read run state and audit details |
+| POST | /api/agent-runs/:runId/approval | Approve/reject the pending request |
+
+CreateAgentRunDto accepts a 20–1500 character objective and only SUPERVISED autonomy. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters.
+
+## 6. Authorization rules
+
+- Agent routes use staff institution and membership context.
+- Development tenant headers are supported only outside production.
+- Production requires a valid staff session cookie and active membership.
+- The service validates the acting membership and role.
+- The requester cannot review their own approval.
+- The campaign draft tool rechecks the persisted approved request before writing.
+- Tool calls use deterministic idempotency keys derived from run ID, task sequence and tool name.
+
+## 7. AI provider behavior
+
+packages/ai-provider exposes one AiProvider boundary. The environment selects:
+- mock — deterministic local provider, no API key;
+- openai-compatible — chat-completions and embeddings endpoint using AI_API_KEY, AI_MODEL and optional AI_BASE_URL.
+
+GEMINI_API_KEY and ANTHROPIC_API_KEY placeholders in .env.example are not selectable adapters in the current implementation.
+
+## 8. Verification
+
+After PostgreSQL/Redis are running, migrations are applied and the Northstar seed exists:
 
 ~~~bash
 npm run verify:agent-run --workspace @edmo/worker
 ~~~
 
-The script creates a disposable run, verifies the approval pause, records a separate reviewer's approval, resumes the graph, checks audited tools and confirms that exactly a campaign draft (and no message) is created. It then removes its campaign, run and LangGraph checkpoint thread.
+The verifier creates approved and rejected run paths. It checks the independent-reviewer constraint, approval pause/resume, tool-call audit state, successful draft creation on approval and absence of a campaign write/message creation on rejection.
 
-## Known limitations
+## 9. Known limitations
 
-- Supervised autonomy only.
-- One marketing planning path, not a general multi-department planner.
-- Mock and OpenAI-compatible providers only.
-- No sending, scheduling, payments, admissions decisions or student-record write tools.
-- No production authentication integration, approval UI or rate limiting yet.
+- One constrained marketing workflow, not a general planner or multi-agent workforce.
+- One approval-gated write per run.
+- No tool registry administration UI.
+- No dedicated agent-run operations console in the current web routes; the run lifecycle is exposed through the API.
+- No sends, schedules, payments, admissions decisions or unrestricted tool access.
+- No production job observability/replay console, per-tenant concurrency policy or load evaluation.
