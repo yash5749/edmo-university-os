@@ -594,7 +594,7 @@ export default function MarketingWorkspace() {
 
           {tab === 'prospects' ? (
             <div className="mk-grid">
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-prospect-list-panel">
                 <div className="mk-panel-head"><div><h2>Prospect CRM</h2><p>Institution-scoped contacts and programme interests</p></div><span className="mk-pill">{prospects.length} RECORDS</span></div>
                 <div className="mk-filter-row"><input value={prospectQuery} onChange={(event) => setProspectQuery(event.target.value)} placeholder="Search name or email" /><button onClick={() => {
                   if (!context || !membershipId) return;
@@ -637,7 +637,7 @@ export default function MarketingWorkspace() {
                   <button className="mk-primary-button" disabled={!canManage || busyKey === 'create-segment'}>Create segment</button>
                 </form>
               </section>
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-segments-list-panel">
                 <div className="mk-panel-head"><div><h2>Saved segments</h2><p>Counts update against the current CRM records</p></div></div>
                 <div className="mk-list">
                   {segments.map((segment) => (
