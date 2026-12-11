@@ -943,10 +943,15 @@ export class AdmissionsService {
   ) {
     const staff = await this.requireReviewer(institutionId, membershipId);
     const reason = rationale.trim();
-    if (reason.length < 10 || reason.length > 5000) throw new BadRequestException('Decision rationale must be between 10 and 5000 characters.');
+    if (reason.length < 10 || reason.length > 5000) {
+      throw new BadRequestException('Decision rationale must be between 10 and 5000 characters.');
+    }
     const application = await this.prisma.application.findFirst({
       where: { institutionId, id: applicationId },
-      include: { reviews: { where: { status: 'COMPLETED' }, orderBy: { roundNumber: 'desc' }, take: 1 } },
+      include: {
+        reviews: { where: { status: 'COMPLETED' }, orderBy: { roundNumber: 'desc' }, take: 1 },
+        offering: { include: { cycle: { select: { classesBeginAt: true } } } },
+      },
     });
     if (!application) throw new NotFoundException('Application not found.');
     if (application.status !== 'DECISION_PENDING' || application.reviews.length === 0) {
@@ -954,7 +959,16 @@ export class AdmissionsService {
     }
     const sequence = await this.prisma.applicationDecision.count({ where: { institutionId, applicationId } }) + 1;
     const decisionReference = 'NSU-DEC-' + randomBytes(6).toString('hex').toUpperCase();
-    const updatedStatus = decision;
+    const now = new Date();
+    const offerAcceptanceDueAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const classesBeginAt = application.offering.cycle.classesBeginAt;
+    const finalTranscriptDueAt = classesBeginAt
+      ? new Date(classesBeginAt.getTime() - 30 * 24 * 60 * 60 * 1000)
+      : null;
+    const orientationDueAt = classesBeginAt
+      ? new Date(classesBeginAt.getTime() - 7 * 24 * 60 * 60 * 1000)
+      : null;
+
     const record = await this.prisma.$transaction(async (tx) => {
       const created = await tx.applicationDecision.create({
         data: {
@@ -968,13 +982,52 @@ export class AdmissionsService {
         },
         include: { decidedBy: { include: { user: { select: { displayName: true, email: true } } } } },
       });
-      await tx.application.update({ where: { id: applicationId }, data: { status: updatedStatus } });
+      await tx.application.update({ where: { id: applicationId }, data: { status: decision } });
+
       if (decision === 'ACCEPTED') {
         await tx.prospect.updateMany({
           where: { institutionId, id: application.prospectId, stage: { in: ['NEW', 'INQUIRY', 'ENGAGED', 'APPLICANT'] } },
           data: { stage: 'ADMITTED' },
         });
+        const enrollment = await tx.enrollment.upsert({
+          where: { institutionId_applicationId: { institutionId, applicationId } },
+          update: {},
+          create: { institutionId, applicationId, status: 'OFFERED' },
+        });
+        await tx.enrollmentTask.createMany({
+          data: [
+            {
+              institutionId,
+              enrollmentId: enrollment.id,
+              code: 'OFFER_ACCEPTANCE',
+              title: 'Confirm acceptance of the admission offer',
+              description: 'Record the applicant’s acceptance reference before preparing the deposit request.',
+              isRequired: true,
+              dueAt: offerAcceptanceDueAt,
+            },
+            {
+              institutionId,
+              enrollmentId: enrollment.id,
+              code: 'FINAL_TRANSCRIPT',
+              title: 'Submit final academic transcript',
+              description: 'Collect and inspect the final transcript before confirming enrolment.',
+              isRequired: true,
+              dueAt: finalTranscriptDueAt,
+            },
+            {
+              institutionId,
+              enrollmentId: enrollment.id,
+              code: 'ORIENTATION',
+              title: 'Complete new-student orientation',
+              description: 'Confirm completion of the institution’s orientation process.',
+              isRequired: true,
+              dueAt: orientationDueAt,
+            },
+          ],
+          skipDuplicates: true,
+        });
       }
+
       await tx.interaction.create({
         data: {
           institutionId,
@@ -982,15 +1035,16 @@ export class AdmissionsService {
           eventKey: 'application-decision:' + recordSafeId(applicationId, sequence),
           channel: 'OTHER',
           direction: 'INTERNAL',
-          subject: 'Human admission decision recorded',
-          summary: decision + ' recorded by ' + staff.user.displayName + '. Reference ' + decisionReference + '.',
+          subject: decision === 'ACCEPTED' ? 'Admission decision and offer prepared' : 'Human admission decision recorded',
+          summary:
+            decision + ' recorded by ' + staff.user.displayName + '. Reference ' + decisionReference +
+            (decision === 'ACCEPTED' ? '. Enrollment record and yield tasks were created; no offer was sent.' : '.'),
         },
       });
       return created;
     });
     return record;
-  }
-}
+  }}
 
 function recordSafeId(applicationId: string, sequence: number): string {
   return applicationId + ':' + sequence;
