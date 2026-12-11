@@ -1795,3 +1795,19 @@ input:focus, select:focus, textarea:focus { border-color: #8194df; box-shadow: 0
   .mk-sidebar .mk-brand > span:last-child { display: block; }
   .mk-sidebar .mk-nav-item:not(.active) { display: flex; }
 }
+
+
+/* Keep list + creation forms in balanced two-column layouts on wide screens. */
+.mk-view-prospects .mk-grid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, .8fr);
+}
+.mk-view-segments .mk-grid {
+  grid-template-columns: minmax(280px, .8fr) minmax(0, 1.4fr);
+}
+.mk-view-campaigns .mk-header-cta { display: none; }
+
+@media (max-width: 1120px) {
+  .mk-view-prospects .mk-grid, .mk-view-segments .mk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
