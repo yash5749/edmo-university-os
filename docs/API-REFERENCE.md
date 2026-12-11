@@ -61,7 +61,7 @@ All routes require staff context. Run creation requires an Idempotency-Key heade
 | GET | /api/agent-runs/:runId | Read run state and audit details |
 | POST | /api/agent-runs/:runId/approval | Approve/reject the pending request |
 
-CreateAgentRunDto accepts a 20–1500 character objective and only SUPERVISED autonomy. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters.
+CreateAgentRunDto accepts a 20–1500 character objective and only SUPERVISED autonomy. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters. The marketing agent performs research planning, programme/cycle reads, external Tavily search, aggregate CRM audience analysis, bounded research reflection, source-backed synthesis and an independent approval gate. Live runs require AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY in the worker environment. The mock provider is not accepted for live agent runs.
 
 ## 5. Marketing
 
