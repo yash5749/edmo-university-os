@@ -6,8 +6,8 @@
 
 | Domain capability | Intended responsibility | Current implementation status |
 |---|---|---|
-| Growth Intelligence | Summarize sourced market/programme context for staff | Not a separate implemented agent; the current agent graph can read only tenant programmes and open cycles |
-| Marketing | Plan campaigns, draft content and inspect event metrics | One supervised LangGraph marketing workflow is implemented; its write tool creates DRAFT campaigns only |
+| Growth Intelligence | Research sourced US higher-education market/programme context for staff | Implemented inside the supervised marketing graph through bounded external search, source validation and research reflection; not a separately deployed agent |
+| Marketing | Plan campaigns, draft content and inspect event metrics | One supervised LangGraph workflow plans research, searches external sources, analyses aggregate CRM audiences, synthesizes strategy/email content and creates DRAFT campaign + email records only after independent approval |
 | Student Engagement | Answer from approved knowledge, capture inquiries and route counselor follow-up | Retrieval/chat and inquiry/escalation workflows are implemented in domain services; not a separate LangGraph agent |
 | Admissions Operations | Organize application evidence and prepare reviewer briefings | Document extraction and reviewer briefing are advisory domain-service capabilities; staff perform checklist verification, review and decisions |
 | Enrollment Success | Track yield tasks and surface due/overdue follow-ups | Deterministic enrollment services and BullMQ reminder worker are implemented; not an autonomous agent |
@@ -24,15 +24,17 @@ The current LangGraph implementation accepts only SUPERVISED autonomy. The conce
 
 ## 3. Current agent authority
 
-The implemented planner has exactly three registered tools:
+The implemented marketing planner has five registered tools:
 
 | Tool | Access | Authority |
 |---|---|---|
 | university.list_programs | Institution-scoped read | Read only |
 | university.list_open_admission_cycles | Institution-scoped read | Read only |
-| marketing.create_campaign_draft | Institution-scoped domain write | Requires an independent human approval; creates DRAFT only |
+| market.search_web | Bounded external web search via Tavily; returns URL/snippet/retrieval metadata | Read only; source allow-list enforced during synthesis |
+| marketing.analyze_audience | Institution-scoped aggregate CRM and latest email-marketing consent analysis | Read only; no prospect PII returned to the model |
+| marketing.create_campaign_draft | Institution-scoped domain write; creates campaign and primary email message | Requires independent human approval; both records remain DRAFT |
 
-The model cannot generate new tools or bypass the registry. Tool inputs are validated. Writes go through tenant-scoped domain services and are recorded in AgentToolCall. The approval request and reviewer identity are persisted.
+The model cannot generate new tools or bypass the registry. Tool inputs are validated. The graph observes research outputs and may request at most two follow-up searches in one bounded reflection pass. Proposal citations must match URLs returned by the search tool. Writes go through tenant-scoped domain services and are recorded in AgentToolCall. The approval request and reviewer identity are persisted.
 
 ## 4. Human authority boundaries
 
