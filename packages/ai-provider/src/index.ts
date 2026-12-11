@@ -92,6 +92,55 @@ export class MockAiProvider implements AiProvider {
   async generateStructured<TOutput, TSchema = unknown>(
     request: StructuredGenerationRequest<TSchema>,
   ): Promise<AiGenerationResult<TOutput>> {
+    if (request.schemaName === 'edmo_admissions_document_extraction_v1') {
+      const text = (request.metadata?.documentText ?? '').slice(0, 1000);
+      const declaredType = request.metadata?.documentType ?? null;
+      return {
+        output: {
+          detectedDocumentType: declaredType,
+          applicantName: null,
+          issuingInstitution: null,
+          dates: [],
+          identifiers: [],
+          summary: 'Mock extraction retained a text preview but did not verify identity, grades, dates or document authenticity.',
+          confidence: 0.15,
+          flags: ['MOCK_PROVIDER', 'HUMAN_DOCUMENT_REVIEW_REQUIRED'],
+        } as TOutput,
+        provider: this.name,
+        model: 'edmo-deterministic-mock',
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
+    }
+
+    if (request.schemaName === 'edmo_admissions_reviewer_summary_v1') {
+      const facts = JSON.parse(request.metadata?.reviewerFactsJson ?? '{}') as {
+        applicationNumber?: string;
+        applicantName?: string;
+        programme?: string;
+        intake?: string;
+        checklist?: Array<{ requirement: string; status: string; required: boolean }>;
+        documents?: Array<{ fileName: string; status: string }>;
+      };
+      const missing = (facts.checklist ?? []).filter((item) => item.required && !['VERIFIED', 'WAIVED'].includes(item.status));
+      return {
+        output: {
+          summary:
+            'Application ' + (facts.applicationNumber ?? 'unknown') + ' for ' +
+            (facts.applicantName ?? 'the applicant') + ' to ' + (facts.programme ?? 'the selected programme') +
+            ' (' + (facts.intake ?? 'the selected intake') + '). ' +
+            'The mock provider does not assess academic merit. ' +
+            (missing.length ? missing.length + ' required checklist item(s) remain unverified: ' + missing.map((item) => item.requirement).join(', ') + '.' : 'All required checklist items are marked verified or waived.'),
+          attentionItems: [
+            ...(missing.length ? ['Human review required for: ' + missing.map((item) => item.requirement).join(', ')] : []),
+            'Inspect original uploaded documents; mock extraction does not authenticate records.',
+          ],
+        } as TOutput,
+        provider: this.name,
+        model: 'edmo-deterministic-mock',
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
+    }
+
     if (request.schemaName === 'edmo_student_chat_v1') {
       const sources = JSON.parse(request.metadata?.sourcesJson ?? '[]') as Array<{
         sourceId: string; chunkId: string; title: string; excerpt: string;
