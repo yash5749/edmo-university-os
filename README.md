@@ -15,8 +15,8 @@ EDMO demonstrates how one institution-scoped platform can connect prospective-st
 |---|---|---|
 | University domain | Institution, memberships, academic programs, admission cycles, offerings, prospects and applications | One fictional institution is seeded for demonstration |
 | Staff identity | Password sign-in, institution-membership selection, revocable server-side sessions, role checks and request audit metadata | No SSO, MFA, password recovery or enterprise identity lifecycle |
-| Agent execution | One supervised marketing-planning workflow, PostgreSQL checkpoints, BullMQ dispatch, fixed tools and approval pause/resume | Not a general multi-agent platform; only a campaign **draft** may be created |
-| Marketing operations | Prospect CRM, segments, consent history, email content drafts, independent approvals, audience suppression, simulated delivery events and metrics | Delivery is simulated; no email provider is called |
+| Agent execution | Supervised research-driven marketing workflow: LLM planning, Tavily market search, university/CRM tools, evidence reflection with bounded follow-up, source-backed strategy/email draft and independent approval | Requires real LLM + Tavily credentials; one constrained marketing workflow, no live sending or scheduling |
+| Marketing operations | Prospect CRM, segments, consent history, AI Marketing Copilot, research-backed campaign proposals, email drafts, independent approvals, audience suppression, simulated delivery events and metrics | Delivery is simulated; no email provider is called |
 | Student engagement | Student chat, knowledge ingestion from pasted text, retrieval with source citations, inquiry capture and counselor escalation | No URL crawling; retrieval is sized for a small prototype corpus |
 | Admissions | Inquiry-to-application flow, requirement snapshots, private document upload, advisory extraction, checklist review, reviewer assignment and human decision recording | PDF text-layer extraction only; no OCR or automated decision |
 | Enrollment and yield | Offer acceptance, deposit tracking, staff-verified payment reference, required tasks, enrollment confirmation, reminders and funnel analytics | EDMO does not collect or process money; reminders are in-app only |
@@ -32,7 +32,7 @@ The demo uses **Northstar University**, a fictional institution, and a synthetic
 | Workspace | Local route | What to demonstrate |
 |---|---|---|
 | University overview | / | Cross-workspace command center and workflow entry points |
-| Marketing operations | /marketing | Prospect → segment → draft → independent approval → simulated delivery → event metrics |
+| Marketing operations | /marketing | AI Copilot prompt → external market research → audience analysis → sourced strategy/email proposal → independent approval → saved drafts; plus manual campaign workflow |
 | Student engagement | /student-engagement | Approved knowledge sources, ingestion, counselor queue and escalation actions |
 | Student chat | /student-chat | Anonymous conversation, cited answers and explicit counselor inquiry |
 | Admissions | /admissions | Inquiry conversion, document checklist, extraction, review and staff-attributed decision |
@@ -72,6 +72,7 @@ See [Architecture](docs/ARCHITECTURE.md) for component boundaries and workflow s
 | Worker | Node.js, BullMQ 5, LangGraph.js, PostgreSQL checkpointer |
 | Persistence | PostgreSQL 17, Prisma ORM 7.10, @prisma/adapter-pg |
 | Queue and coordination | Redis 7.4, BullMQ |
+| External market research | Tavily Search API adapter with bounded query/result handling and source provenance |
 | AI boundary | Provider-neutral @edmo/ai-provider; deterministic mock and OpenAI-compatible adapter |
 | Private documents | Local filesystem adapter for development; S3-compatible adapter with AWS Signature Version 4 |
 | Repository | npm workspaces monorepo |
@@ -116,7 +117,7 @@ nvm use
 cp .env.example .env
 ~~~
 
-Review .env before continuing. The committed defaults are for a local synthetic demo only. In particular, do not use the example database password or demo staff password outside a disposable development environment.
+Review .env before continuing. The committed defaults are for a local synthetic demo only. In particular, do not use the example database password or demo staff password outside a disposable development environment. To run the live marketing agent, set AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY in .env; the default mock provider is intentionally not accepted for live agent runs.
 
 ### 2. Install and start infrastructure
 
@@ -169,7 +170,7 @@ The root development command first builds the runtime packages, then starts the 
 | npm run db:migrate:deploy | Apply committed migrations |
 | npm run db:seed | Seed synthetic Northstar data |
 | npm run db:verify-seed | Verify seeded records |
-| npm run verify:agent-run --workspace @edmo/worker | Verify agent plan, audit, approval pause/resume and draft-only result |
+| npm run verify:agent-run --workspace @edmo/worker | Verify initial market research, model-requested follow-up, source-backed proposal, approval pause/resume, campaign + email draft and rejection blocking using test fixtures |
 | npm run verify:marketing | Verify marketing lifecycle |
 | npm run verify:student-engagement | Verify knowledge, conversation, inquiry and escalation flow |
 | npm run verify:admissions | Verify application/document/review/decision lifecycle |
@@ -192,7 +193,7 @@ EDMO is intentionally explicit about what it does not do:
 - It does not perform OCR or process scanned-image PDFs.
 - It does not process deposits or connect to a payment gateway. Staff record an externally verified payment reference.
 - It does not crawl external URLs for the student knowledge base.
-- It does not implement a general multi-agent workforce. The current graph is one supervised marketing workflow with a fixed tool registry.
+- It does not implement a general multi-agent workforce. The current graph is one supervised marketing research workflow with a fixed tool registry, bounded follow-up and human approval.
 - It does not integrate with a live SIS, CRM, LMS, Slate, Salesforce or university identity provider.
 - It is not certified for FERPA, CAN-SPAM, TCPA or other regulatory compliance and must not be used with real student education records.
 
