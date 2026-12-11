@@ -1,94 +1,186 @@
 # Product Requirements Document
 
-## Product
+**Product:** EDMO University OS  
+**Document status:** Prototype requirements and delivery assessment  
+**Status date:** 11 December 2026
 
-**EDMO University OS** is an independent prototype of an agentic operations platform for university marketing, admissions and enrollment teams.
+## 1. Product definition
 
-## Problem statement
+EDMO University OS is an independent prototype of a supervised operations platform for university recruitment, student engagement, admissions and enrollment follow-through.
 
-University recruitment and admissions operations span disconnected systems, repetitive communications, manual document handling and handoffs between marketing, admissions and enrollment teams. Staff need a consistent view of the student lifecycle and a controlled way to automate routine work without delegating consequential institutional decisions to an LLM.
+The product thesis is that a university should be able to coordinate representative student-lifecycle workflows over a shared, institution-scoped data model while preserving human authority over consequential decisions and real-world side effects.
 
-## Objective
+The prototype is not a complete Student Information System (SIS), CRM, admissions platform, payment system or enterprise integration product. It demonstrates selected workflows and their control boundaries.
 
-Demonstrate how a central orchestrator and specialized agents can coordinate representative workflows across the student lifecycle, using shared institutional data, deterministic business services and human approvals.
+## 2. Problem statement
 
-## Target users
+University recruitment and admissions work commonly crosses prospect management, communications, policy questions, document collection, application review and enrollment follow-up. When each activity is disconnected, staff lose context and repeat work. Introducing AI without strict boundaries can create a second problem: unsupported claims or unauthorized changes to important student records.
 
-- Marketing directors and recruitment managers
-- Admissions counselors and application reviewers
-- Enrollment and student-success teams
+EDMO explores a unified workflow model where:
+- institution-owned records are scoped and persisted centrally;
+- deterministic domain services enforce state transitions and permissions;
+- AI can retrieve, draft or summarize within a fixed capability boundary;
+- actions with material impact require explicit staff authorization;
+- simulated outcomes are distinguishable from real external side effects.
+
+## 3. Target users
+
 - University operations administrators
+- Marketing and recruitment managers
+- Admissions counselors and application reviewers
+- Enrollment managers and student-success staff
+- Prospective students using an information and inquiry experience
 
-## Prototype assumptions
+## 4. Prototype assumptions
 
-- One configurable demonstration institution.
-- One undergraduate admission cycle (Fall 2027) initially.
-- Fictional seed records only; no real student data.
-- Communication delivery and external integrations are simulated or adapter-based.
-- University policy content is supplied as approved demo knowledge documents.
+- Northstar University is a fictional demonstration institution.
+- The seed models a synthetic Fall 2027 admission cycle and undergraduate programme offerings.
+- Only synthetic student/prospect data is used.
+- Marketing email delivery is simulated.
+- Deposit records represent staff-entered references to externally verified payments; EDMO itself does not process funds.
+- AI extraction and reviewer briefings are advisory.
+- Admissions decisions and final enrollment confirmation are attributed to authorized staff.
+- The AI provider boundary defaults to deterministic mock mode; an OpenAI-compatible adapter is also available.
 
-## Functional scope
+## 5. Requirements and delivery status
 
-### Marketing operations
-- Market and program research summaries with sources.
-- Prospect segments based on explicit, permitted attributes.
-- Campaign objectives, schedules and content drafts.
-- Consent-aware audience resolution.
-- Human approval before external campaign delivery.
-- Campaign event recording and funnel analytics.
+### 5.1 University domain and identity
 
-### Student engagement
-- University-policy question answering using retrieval with citations.
-- Inquiry capture and duplicate detection.
-- Conversation history and counselor escalation.
-- No invented deadlines, tuition, policies or admission requirements.
+**Requirement**
+- Represent institutions, users, institution-specific memberships and roles.
+- Represent programmes, admission cycles and cycle-specific offerings.
+- Scope domain records to an institution.
+- Authenticate staff and derive the active institution context from membership.
 
-### Admissions operations
-- Application lifecycle tracking.
-- Document upload, classification and extraction.
-- Required-document checklist and missing-item detection.
-- Evidence-linked reviewer summaries.
-- Human review and decision recording.
-- No autonomous accept/reject decisions.
+**Delivered**
+- Global user identity plus institution membership.
+- Institution-scoped programme/prospect/marketing/application/enrollment/engagement/agent records and compound tenant relationships.
+- Staff sign-in, membership selection, revocable server sessions and role checks.
+- Development header context outside production; production rejects caller-supplied tenant headers.
 
-### Enrollment operations
-- Outstanding-task detection.
-- Approved reminders and follow-up tasks.
-- Enrollment-stage and yield reporting.
+**Open requirements**
+- Enterprise SSO/MFA, account recovery, institutional onboarding and administration.
 
-### Agent operations
-- Natural-language objective intake.
-- Persisted execution plans and task dependencies.
-- Specialized agent/tool registry.
-- Task state, retries, cancellation and failure reporting.
-- Approval requests and audit history.
+### 5.2 Agent operations
 
-## Non-functional requirements
+**Requirement**
+- Convert an objective into a structured plan.
+- Restrict execution to approved tools.
+- Persist execution and tool-call state.
+- Pause a write for an independent reviewer.
+- Resume or reject the proposed operation.
 
-- Institution-scoped data access from the first domain schema.
-- Role-based authorization and least-privilege tool access.
-- Durable task state and idempotent background processing.
-- Structured logs and traceable agent tool calls.
-- Runtime provider configuration; no LLM vendor lock-in in domain services.
-- Typed request/response contracts and automated tests.
-- No secrets or personal student data committed to the repository.
+**Delivered**
+- One supervised marketing workflow using LangGraph.js, PostgreSQL checkpoints and BullMQ dispatch.
+- Two institution-scoped read tools and one approval-gated campaign draft tool.
+- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records.
+- Independent requester/reviewer enforcement and an API approval path.
 
-## Success criteria
+**Open requirements**
+- Broad orchestration across departments, multiple specialized agent implementations, full management UI, tool-level policy administration and production operational controls.
 
-1. Staff can request a marketing campaign and inspect the generated plan.
-2. A campaign can be reviewed, approved and executed in simulation with events persisted.
-3. A prospective student can ask a question and receive an answer grounded in approved university documents.
-4. An inquiry can be recorded and progressed in the prospect CRM.
-5. An applicant document can be processed into structured fields with evidence and review status.
-6. A reviewer can resolve a task and record an authorized application decision.
-7. An admitted student can receive a tracked enrollment task or approved reminder.
-8. Dashboard metrics are derived from persisted records, not hardcoded claims.
+### 5.3 Marketing operations
 
-## Out of scope for the first prototype
+**Requirement**
+- Manage prospects and permitted audience segments.
+- Track channel- and purpose-specific consent.
+- Draft campaign content and require independent review.
+- Resolve audience eligibility and report campaign events.
+
+**Delivered**
+- Prospect CRM, segments, campaign drafts, AI-assisted email content, audience preview/suppression, approval workflow, simulated delivery, engagement events and persisted metrics.
+- Consent is rechecked at simulated delivery; unsubscribe engagement records a revocation.
+
+**Open requirements**
+- Real external delivery, provider webhooks, campaign scheduler, ad spend, advertising account operations and causal campaign measurement.
+
+### 5.4 Student engagement
+
+**Requirement**
+- Answer prospective-student questions using approved institutional information.
+- Show sources for grounded answers.
+- Capture inquiries and escalate cases to staff.
+
+**Delivered**
+- Public chat session, persisted conversation, pasted-text knowledge ingestion, text chunking, provider-tagged embeddings, hybrid retrieval, citation allow-list validation, unsupported-question fallback, inquiry capture and counselor escalation.
+
+**Open requirements**
+- URL crawling, robust large-corpus vector search, distributed throttling, live student identity and external contact-center integration.
+
+### 5.5 Admissions
+
+**Requirement**
+- Create applications from prospects/inquiries.
+- Track required evidence.
+- Support document processing and reviewer handoff.
+- Require a human decision.
+
+**Delivered**
+- Application creation from inquiry/open offering, checklist requirement snapshots, private upload/download, advisory text extraction, checklist verification/waiver, reviewer briefing, review assignment/completion and staff-attributed decision history.
+
+**Open requirements**
+- OCR, scanned-image processing, verification of document authenticity, external application portal integration and autonomous decisions (intentionally excluded).
+
+### 5.6 Enrollment and yield
+
+**Requirement**
+- Create a post-admission enrollment record.
+- Track offer/deposit/task progress.
+- Surface due and overdue follow-ups.
+- Report funnel progression.
+
+**Delivered**
+- ACCEPTED human decision creates OFFERED enrollment and yield tasks.
+- Staff-recorded offer acceptance and external payment reference.
+- Exact configured amount check, task completion/waiver gate and staff confirmation.
+- In-app reminders and record-derived funnel metrics.
+
+**Open requirements**
+- Payment gateway, invoicing, bank reconciliation, student self-service payment and outbound reminders.
+
+## 6. Non-functional requirements
+
+| Requirement | Prototype approach | Remaining work |
+|---|---|---|
+| Tenant isolation | institutionId scoping and compound relationships; service-level membership checks | independent security review and isolation testing |
+| Role-based access | role checks in domain services and staff guard | fine-grained policy configuration and operational role lifecycle |
+| Durable background work | BullMQ jobs plus PostgreSQL business records and LangGraph checkpoints | production queue operations, alerting and recovery playbooks |
+| AI vendor boundary | AiProvider interface, mock and OpenAI-compatible adapters | provider reliability, cost controls and production governance |
+| Auditability | tool-call records, admission decisions, auth sessions and staff route audit metadata | formal export, retention, tamper-evidence and review process |
+| Private documents | local/S3 adapter; private metadata and generated storage keys | live bucket policy, encryption/retention verification and disaster recovery |
+| Data safety | synthetic Northstar data and explicit prototype warnings | institutional privacy/security review before real data |
+
+## 7. Success criteria and current result
+
+| Criterion | Current result |
+|---|---|
+| Supervised marketing objective pauses before a write and resumes after an independent approval | Implemented and CI-verified |
+| Approved campaign can be simulated and event metrics reconcile to stored data | Implemented and CI-verified |
+| Student can ask a question and receive a validated source citation or uncertainty fallback | Implemented and CI-verified |
+| Student inquiry can be captured and routed to a counselor queue | Implemented and CI-verified |
+| Applicant document can be stored privately and processed as advisory evidence | Implemented and CI-verified |
+| Staff can verify checklist items, complete review and record a human decision | Implemented and CI-verified |
+| Human acceptance creates an enrollment record and required yield tasks gate final confirmation | Implemented and CI-verified |
+| Reminder worker classifies due dates without duplicate reminders or reopening acknowledged reminders | Implemented and CI-verified |
+| Staff session context is revocable and tenant headers cannot select production tenant scope | Implemented and CI-verified |
+
+These criteria establish functional prototype coverage, not production service-level objectives.
+
+## 8. Out of scope
 
 - Production ad spend or advertising account management.
-- Full Salesforce, Slate, SIS or LMS integration.
-- Real bulk email/SMS delivery.
-- Autonomous admissions decisions or financial-aid awards.
-- Production use with real student education records.
-- Predictive admissions or protected-class inference.
+- Live bulk email, SMS, WhatsApp, push or social delivery.
+- Full SIS/CRM/LMS integrations.
+- Autonomous admission, financial-aid or scholarship decisions.
+- Payment processing, invoicing or bank reconciliation.
+- OCR, handwriting recognition or authenticity verification.
+- Production use with real education records.
+- Regulatory compliance certification.
+
+## 9. Product principles
+
+1. **Human decisions remain human.** The system records and routes decisions; it does not decide who should be admitted.
+2. **AI output is not evidence by itself.** Extraction and summaries are advisory until staff review.
+3. **Consent is specific.** A missing or unrelated consent record must not be treated as permission to market.
+4. **Tenant scope is a domain boundary.** Institution identity is not merely a frontend filter.
+5. **Prototype claims are explicit.** Simulated delivery, staff-recorded payment assertions and sample metrics must be labelled accurately.
