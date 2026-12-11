@@ -30,6 +30,11 @@ services:
         fromService:
           name: edmo-core
           type: web
+          envVarKey: PUBLIC_HOSTNAME
+      - key: PUBLIC_HOSTNAME
+        fromService:
+          name: edmo-web
+          type: web
           envVarKey: RENDER_EXTERNAL_HOSTNAME
 
   - type: web
@@ -50,7 +55,15 @@ services:
       - key: WORKER_ENABLED
         value: "true"
       - key: WEB_ORIGIN
-        value: https://edmo-web.onrender.com
+        fromService:
+          name: edmo-web
+          type: web
+          envVarKey: PUBLIC_HOSTNAME
+      - key: PUBLIC_HOSTNAME
+        fromService:
+          name: edmo-core
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: EDMO_DEMO_MODE
         value: "true"
       - key: DEMO_STAFF_PASSWORD
