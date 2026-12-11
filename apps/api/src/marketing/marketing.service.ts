@@ -6,7 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createAiProviderFromEnv } from '@edmo/ai-provider';
 import type { AiProvider } from '@edmo/ai-provider';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -102,10 +102,11 @@ function validateArray<T extends string>(
 
 @Injectable()
 export class MarketingService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly aiProvider: AiProvider = createAiProviderFromEnv(),
-  ) {}
+  private readonly aiProvider: AiProvider;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.aiProvider = createAiProviderFromEnv();
+  }
 
   private async getMembership(institutionId: string, membershipId: string) {
     if (process.env.NODE_ENV === 'production') {
@@ -496,11 +497,11 @@ export class MarketingService {
     if (!segment) throw new NotFoundException('Campaign segment not found.');
     const prospects = await this.prisma.prospect.findMany({
       where: this.segmentWhere(institutionId, objectValue(segment.definition)) as never,
-      select: { id: true, email: true, firstName: true, lastName: true },
+      select: { id: true },
       orderBy: { createdAt: 'asc' },
       take: 500,
     });
-    if (!prospects.length) return { total: 0, eligible: 0, suppressed: 0 };
+    if (!prospects.length) return { total: 0, eligible: 0, suppressed: 0, truncated: false };
 
     const ids = prospects.map((x) => x.id);
     const consentEvents = await this.prisma.consentRecord.findMany({
@@ -521,6 +522,21 @@ export class MarketingService {
       const consent = latestConsent.get(prospect.id);
       const allowed = consent?.status === 'GRANTED';
       if (allowed) eligible += 1;
+      const previous = await this.prisma.campaignAudienceMember.findFirst({
+        where: { institutionId, campaignId, prospectId: prospect.id },
+        select: { status: true, contactedAt: true },
+      });
+      const nextStatus = allowed
+        ? previous?.status === 'CONTACTED' ? 'CONTACTED' : 'SELECTED'
+        : 'SUPPRESSED';
+      const suppressionReason = allowed
+        ? null
+        : consent?.status === 'REVOKED'
+          ? 'MARKETING_CONSENT_REVOKED'
+          : consent?.status === 'DENIED'
+            ? 'MARKETING_CONSENT_DENIED'
+            : 'MARKETING_CONSENT_MISSING';
+
       await this.prisma.campaignAudienceMember.upsert({
         where: {
           institutionId_campaignId_prospectId: { institutionId, campaignId, prospectId: prospect.id },
@@ -529,20 +545,24 @@ export class MarketingService {
           institutionId,
           campaignId,
           prospectId: prospect.id,
-          status: allowed ? 'SELECTED' : 'SUPPRESSED',
-          suppressionReason: allowed ? null : consent?.status === 'REVOKED' ? 'MARKETING_CONSENT_REVOKED' : consent?.status === 'DENIED' ? 'MARKETING_CONSENT_DENIED' : 'MARKETING_CONSENT_MISSING',
+          status: nextStatus,
+          suppressionReason,
           consentCheckedAt: now,
+          contactedAt: null,
         },
         update: {
-          ...(allowed ? { status: 'SELECTED' as const, suppressionReason: null } : {
-            status: 'SUPPRESSED' as const,
-            suppressionReason: consent?.status === 'REVOKED' ? 'MARKETING_CONSENT_REVOKED' : consent?.status === 'DENIED' ? 'MARKETING_CONSENT_DENIED' : 'MARKETING_CONSENT_MISSING',
-          }),
+          status: nextStatus,
+          suppressionReason,
           consentCheckedAt: now,
         },
       });
     }
-    return { total: prospects.length, eligible, suppressed: prospects.length - eligible };
+    return {
+      total: prospects.length,
+      eligible,
+      suppressed: prospects.length - eligible,
+      truncated: prospects.length === 500,
+    };
   }
 
   async previewCampaignAudience(institutionId: string, membershipId: string, campaignId: string) {
@@ -632,31 +652,32 @@ export class MarketingService {
       throw new ConflictException('Campaign content changed or is missing. Recreate the approval request after fixing it.');
     }
     const status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-    const updated = await this.prisma.campaignApproval.updateMany({
-      where: { id: approval.id, institutionId, status: 'PENDING' },
-      data: {
-        status,
-        reviewedByMembershipId: reviewer.id,
-        decisionReason: reason?.trim() || null,
-        reviewedAt: new Date(),
-      },
-    });
-    if (updated.count !== 1) throw new ConflictException('Campaign approval was already reviewed.');
-    await this.prisma.$transaction([
-      this.prisma.campaign.update({
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.campaignApproval.updateMany({
+        where: { id: approval.id, institutionId, status: 'PENDING' },
+        data: {
+          status,
+          reviewedByMembershipId: reviewer.id,
+          decisionReason: reason?.trim() || null,
+          reviewedAt: new Date(),
+        },
+      });
+      if (updated.count !== 1) throw new ConflictException('Campaign approval was already reviewed.');
+
+      await tx.campaign.update({
         where: { id: approval.campaignId },
         data: {
           status: decision === 'APPROVE' ? 'APPROVED' : 'DRAFT',
           approvedAt: decision === 'APPROVE' ? new Date() : null,
         },
-      }),
-      ...(decision === 'APPROVE'
-        ? [this.prisma.campaignMessage.updateMany({
-            where: { institutionId, campaignId: approval.campaignId, status: 'DRAFT' },
-            data: { status: 'APPROVED' },
-          })]
-        : []),
-    ]);
+      });
+      if (decision === 'APPROVE') {
+        await tx.campaignMessage.updateMany({
+          where: { institutionId, campaignId: approval.campaignId, status: 'DRAFT' },
+          data: { status: 'APPROVED' },
+        });
+      }
+    });
     return { approvalId: approval.id, campaignId: approval.campaignId, status };
   }
 
@@ -683,32 +704,40 @@ export class MarketingService {
     await this.resolveSegmentRecipients(institutionId, campaign.id, campaign.audienceSegmentId);
     const members = await this.prisma.campaignAudienceMember.findMany({
       where: { institutionId, campaignId, status: 'SELECTED' },
-      include: { prospect: { select: { id: true } } },
+      select: { id: true, prospectId: true, contactedAt: true },
     });
 
-    let delivered = 0;
+    let processedWithConsent = 0;
     let suppressedDuringFinalCheck = 0;
     for (const member of members) {
-      const latestConsent = await this.prisma.consentRecord.findFirst({
-        where: { institutionId, prospectId: member.prospectId, channel: 'EMAIL', purpose: 'MARKETING' },
-        orderBy: [{ capturedAt: 'desc' }, { createdAt: 'desc' }],
-      });
-      if (latestConsent?.status !== 'GRANTED') {
-        await this.prisma.campaignAudienceMember.update({
-          where: { id: member.id },
-          data: {
-            status: 'SUPPRESSED',
-            suppressionReason: latestConsent?.status === 'REVOKED' ? 'MARKETING_CONSENT_REVOKED_AT_DELIVERY' : latestConsent?.status === 'DENIED' ? 'MARKETING_CONSENT_DENIED_AT_DELIVERY' : 'MARKETING_CONSENT_MISSING_AT_DELIVERY',
-            consentCheckedAt: new Date(),
-          },
+      const wasCreated = await this.prisma.$transaction(async (tx) => {
+        // Re-read consent inside the same serializable transaction as the simulated event.
+        const latestConsent = await tx.consentRecord.findFirst({
+          where: { institutionId, prospectId: member.prospectId, channel: 'EMAIL', purpose: 'MARKETING' },
+          orderBy: [{ capturedAt: 'desc' }, { createdAt: 'desc' }],
         });
-        suppressedDuringFinalCheck += 1;
-        continue;
-      }
+        if (latestConsent?.status !== 'GRANTED') {
+          await tx.campaignAudienceMember.update({
+            where: { id: member.id },
+            data: {
+              status: 'SUPPRESSED',
+              suppressionReason: latestConsent?.status === 'REVOKED'
+                ? 'MARKETING_CONSENT_REVOKED_AT_DELIVERY'
+                : latestConsent?.status === 'DENIED'
+                  ? 'MARKETING_CONSENT_DENIED_AT_DELIVERY'
+                  : 'MARKETING_CONSENT_MISSING_AT_DELIVERY',
+              consentCheckedAt: new Date(),
+            },
+          });
+          return false;
+        }
 
-      const sentKey = 'simulated:' + campaignId + ':' + member.prospectId + ':sent:v1';
-      const deliveredKey = 'simulated:' + campaignId + ':' + member.prospectId + ':delivered:v1';
-      await this.prisma.$transaction(async (tx) => {
+        const sentKey = 'simulated:' + campaignId + ':' + member.prospectId + ':sent:v1';
+        const deliveredKey = 'simulated:' + campaignId + ':' + member.prospectId + ':delivered:v1';
+        const existingDelivery = await tx.campaignEvent.findUnique({
+          where: { institutionId_eventKey: { institutionId, eventKey: deliveredKey } },
+          select: { id: true },
+        });
         await tx.campaignEvent.upsert({
           where: { institutionId_eventKey: { institutionId, eventKey: sentKey } },
           create: {
@@ -718,7 +747,7 @@ export class MarketingService {
           },
           update: {},
         });
-        const deliveredEvent = await tx.campaignEvent.upsert({
+        await tx.campaignEvent.upsert({
           where: { institutionId_eventKey: { institutionId, eventKey: deliveredKey } },
           create: {
             institutionId, campaignId, prospectId: member.prospectId,
@@ -727,15 +756,20 @@ export class MarketingService {
           },
           update: {},
         });
-        const wasAlreadyDelivered = deliveredEvent.createdAt.getTime() !== deliveredEvent.occurredAt.getTime() || await tx.campaignEvent.count({
-          where: { institutionId, eventKey: deliveredKey, createdAt: { lt: deliveredEvent.createdAt } },
-        }) > 0;
         await tx.campaignAudienceMember.update({
           where: { id: member.id },
-          data: { status: 'CONTACTED', contactedAt: member.contactedAt ?? new Date(), consentCheckedAt: new Date(), suppressionReason: null },
+          data: {
+            status: 'CONTACTED',
+            contactedAt: member.contactedAt ?? new Date(),
+            consentCheckedAt: new Date(),
+            suppressionReason: null,
+          },
         });
-      });
-      delivered += 1;
+        return !existingDelivery;
+      }, { isolationLevel: 'Serializable' });
+
+      if (wasCreated) processedWithConsent += 1;
+      else if (wasCreated === false) suppressedDuringFinalCheck += 1;
     }
 
     const after = await this.prisma.campaignEvent.count({
@@ -751,9 +785,9 @@ export class MarketingService {
     return {
       campaignId,
       mode: 'SIMULATED',
-      totalRecipients: members.length,
+      recipientsConsidered: members.length,
       deliveryEventsCreated: Math.max(0, after - before),
-      currentlyEligibleProcessed: delivered,
+      newRecipientsProcessed: processedWithConsent,
       suppressedDuringFinalConsentCheck: suppressedDuringFinalCheck,
       suppressedTotal: suppressed,
       externalMessagesSent: 0,
@@ -829,25 +863,55 @@ export class MarketingService {
       select: { id: true, status: true },
     });
     if (!member) throw new NotFoundException('Prospect is not part of this campaign audience.');
-    if (member.status !== 'CONTACTED') throw new ConflictException('Engagement can only be recorded for simulated contacted recipients.');
-    const eventKey = requireText(idempotencyKey, 'Event idempotency key', 180);
-    const existing = await this.prisma.campaignEvent.findFirst({ where: { institutionId, eventKey } });
-    if (existing) {
-      if (existing.campaignId !== campaignId || existing.prospectId !== prospectId || existing.eventType !== eventType) {
-        throw new ConflictException('Event idempotency key already identifies a different engagement event.');
-      }
-      return existing;
+    if (member.status !== 'CONTACTED' && eventType !== 'UNSUBSCRIBED') {
+      throw new ConflictException('Engagement can only be recorded for simulated contacted recipients.');
     }
-    return this.prisma.campaignEvent.create({
-      data: {
-        institutionId,
-        campaignId,
-        prospectId,
-        eventKey,
-        eventType,
-        channel: 'EMAIL',
-        metadata: { mode: 'SIMULATED' },
-      },
+    const eventKey = requireText(idempotencyKey, 'Event idempotency key', 180);
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.campaignEvent.findFirst({ where: { institutionId, eventKey } });
+      if (existing) {
+        if (existing.campaignId !== campaignId || existing.prospectId !== prospectId || existing.eventType !== eventType) {
+          throw new ConflictException('Event idempotency key already identifies a different engagement event.');
+        }
+        return existing;
+      }
+
+      if (eventType === 'UNSUBSCRIBED') {
+        const consentEventKey = 'unsub:' + createHash('sha256').update(eventKey).digest('hex');
+        const existingConsent = await tx.consentRecord.findFirst({
+          where: { institutionId, eventKey: consentEventKey },
+        });
+        if (!existingConsent) {
+          await tx.consentRecord.create({
+            data: {
+              institutionId,
+              prospectId,
+              channel: 'EMAIL',
+              purpose: 'MARKETING',
+              status: 'REVOKED',
+              source: 'SIMULATED_CAMPAIGN_UNSUBSCRIBE',
+              noticeVersion: 'marketing-simulator-v1',
+              eventKey: consentEventKey,
+              evidenceRef: 'campaign:' + campaignId,
+            },
+          });
+        } else if (existingConsent.prospectId !== prospectId || existingConsent.status !== 'REVOKED') {
+          throw new ConflictException('Unsubscribe idempotency key conflicts with existing consent history.');
+        }
+      }
+
+      return tx.campaignEvent.create({
+        data: {
+          institutionId,
+          campaignId,
+          prospectId,
+          eventKey,
+          eventType,
+          channel: 'EMAIL',
+          metadata: { mode: 'SIMULATED' },
+        },
+      });
     });
   }
+
 }
