@@ -46,5 +46,5 @@ export async function loadStaffContext<T extends {
       role: session.selectedMembership.role,
       user: { displayName: session.user.displayName, email: session.user.email },
     }],
-  } as T;
+  } as unknown as T;
 }
