@@ -14,6 +14,7 @@ services:
     runtime: node
     region: singapore
     plan: free
+    autoDeployTrigger: checksPass
     buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build:runtime-packages && npm --workspace @edmo/web run build
     startCommand: npm --workspace @edmo/web run start
     healthCheckPath: /
