@@ -21,7 +21,11 @@ if (!connectionString) throw new Error('DATABASE_URL is required to seed Northst
 const prisma = new PrismaClient({ adapter: createPrismaAdapter(connectionString) });
 
 async function main(): Promise<void> {
-  const demoPassword = process.env.NODE_ENV === 'production'
+  const demoModeEnabled = process.env.EDMO_DEMO_MODE === 'true';
+  if (process.env.NODE_ENV === 'production' && demoModeEnabled && !process.env.DEMO_STAFF_PASSWORD) {
+    throw new Error('DEMO_STAFF_PASSWORD is required when EDMO_DEMO_MODE=true in production.');
+  }
+  const demoPassword = process.env.NODE_ENV === 'production' && !demoModeEnabled
     ? null
     : (process.env.DEMO_STAFF_PASSWORD ?? 'NorthstarDemo!2027');
   const demoPasswordHash = demoPassword
