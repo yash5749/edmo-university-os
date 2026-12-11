@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './edmo-polish.css';
+import { MotionShell } from '@/components/motion-shell';
 
 export const metadata: Metadata = {
   title: 'EDMO University OS',
@@ -14,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><MotionShell>{children}</MotionShell></body>
     </html>
   );
 }
