@@ -330,17 +330,37 @@ export class EnrollmentService {
 
   async listReminders(institutionId: string, membershipId: string, status?: string) {
     await this.membership(institutionId, membershipId);
-    if (status && !['PENDING', 'ACKNOWLEDGED', 'DISMISSED'].includes(status)) throw new BadRequestException('Unsupported reminder status.');
+    if (status && !['PENDING', 'ACKNOWLEDGED', 'DISMISSED'].includes(status)) {
+      throw new BadRequestException('Unsupported reminder status.');
+    }
     return this.prisma.enrollmentReminder.findMany({
-      where: { institutionId, ...(status ? { status: status as never } : { status: 'PENDING' }) },
+      where: {
+        institutionId,
+        ...(status ? { status: status as never } : { status: 'PENDING' }),
+      },
       orderBy: [{ reminderType: 'desc' }, { remindAt: 'desc' }],
       take: 200,
-      include: { task: { include: { enrollment: { include: { application: {
-        include: {
-          prospect: { select: { firstName: true, lastName: true, email: true } },
-          offering: { include: { program: { select: { code: true, name: true } }, cycle: { select: { name: true } } } },
+      include: {
+        task: {
+          include: {
+            enrollment: {
+              include: {
+                application: {
+                  include: {
+                    prospect: { select: { firstName: true, lastName: true, email: true } },
+                    offering: {
+                      include: {
+                        program: { select: { code: true, name: true } },
+                        cycle: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
-      } } } } },
+      },
     });
   }
 
