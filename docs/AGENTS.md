@@ -24,7 +24,7 @@ The current LangGraph implementation accepts only SUPERVISED autonomy. The conce
 
 ## 3. Current agent authority
 
-The implemented marketing planner has five registered tools:
+The implemented system has two workflow-specific tool registries. The marketing planner has five registered tools:
 
 | Tool | Access | Authority |
 |---|---|---|
@@ -34,7 +34,7 @@ The implemented marketing planner has five registered tools:
 | marketing.analyze_audience | Institution-scoped aggregate CRM and latest email-marketing consent analysis | Read only; no prospect PII returned to the model |
 | marketing.create_campaign_draft | Institution-scoped domain write; creates campaign and primary email message | Requires independent human approval; both records remain DRAFT |
 
-The model cannot generate new tools or bypass the registry. Tool inputs are validated. The graph observes research outputs and may request at most two follow-up searches in one bounded reflection pass. Proposal citations must match URLs returned by the search tool. Writes go through tenant-scoped domain services and are recorded in AgentToolCall. The approval request and reviewer identity are persisted.
+The model cannot generate new tools or bypass either registry. Tool inputs are validated. Marketing observes research outputs and may request at most two follow-up searches in one bounded reflection pass; proposal citations must match URLs returned by the search tool. Admissions receives only sanitized application workflow metadata and can save an advisory reviewerSummary only after approval. Neither graph has an admission decision tool. Writes go through tenant-scoped domain services and are recorded in AgentToolCall. The approval request and reviewer identity are persisted.
 
 ## 4. Human authority boundaries
 
