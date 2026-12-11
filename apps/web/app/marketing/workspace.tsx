@@ -384,6 +384,20 @@ export default function MarketingWorkspace() {
             <article className="mk-stat"><span>Suppressed recipients</span><strong>{dashboard?.suppressedRecipients ?? '—'}</strong><small>Not eligible for marketing email</small></article>
           </section>
 
+          <nav className="mk-tabbar" aria-label="Marketing workspace views">
+            {([
+              ['overview', 'Overview'],
+              ['prospects', 'Prospect CRM'],
+              ['segments', 'Audience segments'],
+              ['campaigns', 'Campaign studio'],
+              ['approvals', 'Approval inbox'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>
+                {label}{id === 'approvals' && approvals.length > 0 ? <b>{approvals.length}</b> : null}
+              </button>
+            ))}
+          </nav>
+
           {tab === 'overview' ? (
             <div className="mk-grid">
               <section className="mk-panel">
