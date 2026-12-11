@@ -348,8 +348,18 @@ export class MarketingService {
   private segmentWhere(institutionId: string, definitionInput: Record<string, unknown>) {
     const definition = this.normalizeSegment({
       programCodes: Array.isArray(definitionInput.programCodes) ? definitionInput.programCodes.filter((x): x is string => typeof x === 'string') : [],
-      stages: Array.isArray(definitionInput.stages) ? definitionInput.stages.filter((x): x is ProspectStageValue => typeof x === 'string') : [],
-      sources: Array.isArray(definitionInput.sources) ? definitionInput.sources.filter((x): x is LeadSourceValue => typeof x === 'string') : [],
+      stages: Array.isArray(definitionInput.stages)
+        ? definitionInput.stages.filter(
+            (x): x is ProspectStageValue =>
+              typeof x === 'string' && (PROSPECT_STAGES as readonly string[]).includes(x),
+          )
+        : [],
+      sources: Array.isArray(definitionInput.sources)
+        ? definitionInput.sources.filter(
+            (x): x is LeadSourceValue =>
+              typeof x === 'string' && (LEAD_SOURCES as readonly string[]).includes(x),
+          )
+        : [],
       countryCodes: Array.isArray(definitionInput.countryCodes) ? definitionInput.countryCodes.filter((x): x is string => typeof x === 'string') : [],
     });
     const where: Record<string, unknown> = { institutionId };

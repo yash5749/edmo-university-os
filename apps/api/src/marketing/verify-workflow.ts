@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createPrismaAdapter, PrismaClient } from '@edmo/database';
 import { MarketingService } from './marketing.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
 process.env.AI_PROVIDER = 'mock';
@@ -10,7 +11,7 @@ const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required to verify Marketing Operations.');
 
 const prisma = new PrismaClient({ adapter: createPrismaAdapter(url) });
-const service = new MarketingService(prisma);
+const service = new MarketingService(prisma as unknown as PrismaService);
 
 async function main(): Promise<void> {
   const context = await service.getDemoContext();
