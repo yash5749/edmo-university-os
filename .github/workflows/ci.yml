@@ -48,10 +48,10 @@ jobs:
           npm run db:seed
       - name: Verify synthetic university records
         run: npm run db:verify-seed
-      - name: Verify staff authentication and session revocation
-        run: npm run verify:auth
       - name: Build runtime workspaces for agent integration test
         run: npm run build:runtime-packages
+      - name: Verify staff authentication and session revocation
+        run: npm run verify:auth
       - name: Verify supervised agent workflow
         run: npm run verify:agent-run --workspace @edmo/worker
       - name: Verify marketing operations workflow
