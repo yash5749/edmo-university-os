@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import dotenv from 'dotenv';
 import { resolve } from 'node:path';
 import { createPrismaAdapter, PrismaClient } from '../src/index.js';
@@ -18,6 +19,7 @@ async function main(): Promise<void> {
     { email: 'admin@northstar.example', displayName: 'Northstar Admin', role: 'INSTITUTION_ADMIN' as const },
     { email: 'marketing@northstar.example', displayName: 'Marketing Manager', role: 'MARKETING_MANAGER' as const },
     { email: 'admissions@northstar.example', displayName: 'Admissions Reviewer', role: 'ADMISSIONS_REVIEWER' as const },
+    { email: 'counselor@northstar.example', displayName: 'Northstar Admissions Counselor', role: 'COUNSELOR' as const },
   ];
   const memberships = [];
   for (const person of people) {
@@ -126,6 +128,42 @@ async function main(): Promise<void> {
       create: { institutionId: institution.id, prospectId: consent.prospectId, channel: 'EMAIL', purpose: consent.purpose, status: consent.status, source: 'DEMO_SEED', noticeVersion: 'demo-v1', eventKey: consent.eventKey, evidenceRef: 'synthetic-seed-record' },
     });
   }
+
+  
+  const knowledgeText =
+    'Northstar University is a fictional institution used for this EDMO prototype. ' +
+    'For the Fall 2027 intake, applications open on September 1, 2026 and the published application deadline is January 15, 2027. ' +
+    'The sample application fee is USD 50. These dates and fees are illustrative demo records, not real university policy. ' +
+    'The Bachelor of Science in Computer Science (BS-CS) is offered by the School of Computing. ' +
+    'The sample application checklist includes a high school transcript, a personal statement and a recommendation letter. ' +
+    'Applicants should consult their chosen programme offering for the final checklist and contact the admissions team when a requirement is unclear.';
+  const knowledgeHash = createHash('sha256').update(knowledgeText).digest('hex');
+  const knowledgeSource = await prisma.knowledgeSource.upsert({
+    where: { institutionId_contentHash: { institutionId: institution.id, contentHash: knowledgeHash } },
+    update: { title: 'Northstar University admissions and programme guide', sourceUrl: 'https://www.northstar.example/admissions/fall-2027', status: 'ACTIVE' },
+    create: {
+      institutionId: institution.id,
+      createdByMembershipId: memberships[3].id,
+      title: 'Northstar University admissions and programme guide',
+      sourceType: 'ADMISSIONS',
+      sourceUrl: 'https://www.northstar.example/admissions/fall-2027',
+      contentHash: knowledgeHash,
+      version: 1,
+      status: 'ACTIVE',
+    },
+  });
+  await prisma.knowledgeChunk.upsert({
+    where: { institutionId_knowledgeSourceId_chunkIndex: { institutionId: institution.id, knowledgeSourceId: knowledgeSource.id, chunkIndex: 0 } },
+    update: { content: knowledgeText, tokenCount: knowledgeText.split(/\s+/).length, embedding: [] },
+    create: {
+      institutionId: institution.id,
+      knowledgeSourceId: knowledgeSource.id,
+      chunkIndex: 0,
+      content: knowledgeText,
+      tokenCount: knowledgeText.split(/\s+/).length,
+      embedding: [],
+    },
+  });
 
   const applicant = await prisma.application.upsert({
     where: { institutionId_applicationNumber: { institutionId: institution.id, applicationNumber: 'NSU-2027-0001' } },

@@ -342,6 +342,10 @@ model Institution {
   segments AudienceSegment[]
   campaigns Campaign[]
   agentRuns AgentRun[]
+  knowledgeSources KnowledgeSource[]
+  studentConversations StudentConversation[]
+  studentInquiries StudentInquiry[]
+  counselorEscalations CounselorEscalation[]
   @@map("institutions")
 }
 
@@ -378,6 +382,8 @@ model InstitutionMembership {
   reviewedAgentApprovals AgentApprovalRequest[] @relation("AgentApprovalReviewer")
   requestedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalRequester")
   reviewedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalReviewer")
+  createdKnowledgeSources KnowledgeSource[] @relation("KnowledgeSourceCreator")
+  assignedCounselorEscalations CounselorEscalation[] @relation("CounselorEscalationAssignee")
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
@@ -488,6 +494,7 @@ model Prospect {
   audienceMembers CampaignAudienceMember[]
   campaignEvents CampaignEvent[]
   applications Application[]
+  studentInquiries StudentInquiry[]
   @@unique([institutionId, emailNormalized])
   @@unique([institutionId, id])
   @@index([institutionId, stage, createdAt])
@@ -920,4 +927,168 @@ model CampaignApproval {
   @@index([institutionId, campaignId, requestedAt])
   @@index([institutionId, status, requestedAt])
   @@map("campaign_approvals")
+}
+
+
+enum KnowledgeSourceType {
+  ADMISSIONS
+  PROGRAMME
+  FINANCIAL_AID
+  CAMPUS_LIFE
+  INTERNATIONAL
+  FAQ
+  POLICY
+  OTHER
+}
+
+enum KnowledgeSourceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum StudentConversationStatus {
+  ACTIVE
+  ESCALATED
+  CLOSED
+}
+
+enum StudentMessageRole {
+  STUDENT
+  ASSISTANT
+  SYSTEM
+}
+
+enum StudentInquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum CounselorEscalationStatus {
+  QUEUED
+  CLAIMED
+  RESOLVED
+  CANCELLED
+}
+
+enum CounselorEscalationPriority {
+  NORMAL
+  HIGH
+}
+
+model KnowledgeSource {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  createdByMembershipId String @db.Uuid
+  title String @db.VarChar(200)
+  sourceType KnowledgeSourceType
+  sourceUrl String? @db.VarChar(1000)
+  contentHash String @db.VarChar(64)
+  version Int @default(1)
+  status KnowledgeSourceStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy InstitutionMembership @relation("KnowledgeSourceCreator", fields: [institutionId, createdByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  chunks KnowledgeChunk[]
+  @@unique([institutionId, id])
+  @@unique([institutionId, contentHash])
+  @@index([institutionId, status, updatedAt])
+  @@map("knowledge_sources")
+}
+
+model KnowledgeChunk {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  knowledgeSourceId String @db.Uuid
+  chunkIndex Int
+  content String @db.Text
+  tokenCount Int
+  embedding Json
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  source KnowledgeSource @relation(fields: [institutionId, knowledgeSourceId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, id])
+  @@unique([institutionId, knowledgeSourceId, chunkIndex])
+  @@index([institutionId, knowledgeSourceId])
+  @@map("knowledge_chunks")
+}
+
+model StudentConversation {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  sessionTokenHash String @db.VarChar(64)
+  status StudentConversationStatus @default(ACTIVE)
+  counselorRequested Boolean @default(false)
+  messageCount Int @default(0)
+  startedAt DateTime @default(now()) @db.Timestamptz(6)
+  lastMessageAt DateTime @default(now()) @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  messages StudentMessage[]
+  inquiries StudentInquiry[]
+  @@unique([institutionId, id])
+  @@index([institutionId, status, lastMessageAt])
+  @@map("student_conversations")
+}
+
+model StudentMessage {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  conversationId String @db.Uuid
+  role StudentMessageRole
+  content String @db.Text
+  citations Json?
+  provider String? @db.VarChar(60)
+  model String? @db.VarChar(120)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  conversation StudentConversation @relation(fields: [institutionId, conversationId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, id])
+  @@index([institutionId, conversationId, createdAt])
+  @@map("student_messages")
+}
+
+model StudentInquiry {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  conversationId String @db.Uuid
+  prospectId String @db.Uuid
+  fullName String @db.VarChar(200)
+  email String @db.VarChar(320)
+  emailNormalized String @db.VarChar(320)
+  phone String? @db.VarChar(40)
+  programmeCode String? @db.VarChar(40)
+  question String @db.Text
+  status StudentInquiryStatus @default(NEW)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  conversation StudentConversation @relation(fields: [institutionId, conversationId], references: [institutionId, id], onDelete: Cascade)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Restrict)
+  escalation CounselorEscalation?
+  @@unique([institutionId, id])
+  @@unique([institutionId, conversationId])
+  @@index([institutionId, emailNormalized, createdAt])
+  @@index([institutionId, status, createdAt])
+  @@map("student_inquiries")
+}
+
+model CounselorEscalation {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  inquiryId String @db.Uuid
+  assignedMembershipId String? @db.Uuid
+  status CounselorEscalationStatus @default(QUEUED)
+  priority CounselorEscalationPriority @default(NORMAL)
+  reason String @db.Text
+  claimedAt DateTime? @db.Timestamptz(6)
+  resolvedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  inquiry StudentInquiry @relation(fields: [institutionId, inquiryId], references: [institutionId, id], onDelete: Cascade)
+  assignedTo InstitutionMembership? @relation("CounselorEscalationAssignee", fields: [institutionId, assignedMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, id])
+  @@unique([institutionId, inquiryId])
+  @@index([institutionId, status, priority, createdAt])
+  @@index([institutionId, assignedMembershipId, status])
+  @@map("counselor_escalations")
 }
