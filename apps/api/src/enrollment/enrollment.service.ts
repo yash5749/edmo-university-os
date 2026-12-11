@@ -285,7 +285,7 @@ export class EnrollmentService {
     await this.prisma.$transaction(async (tx) => {
       await tx.enrollment.update({ where: { id: row.id }, data: { status: 'ENROLLED', enrolledAt: new Date(), enrolledByMembershipId: staff.id } });
       await tx.enrollmentReminder.updateMany({
-        where: { institutionId, enrollmentTask: { enrollmentId: row.id }, status: 'PENDING' },
+        where: { institutionId, task: { enrollmentId: row.id }, status: 'PENDING' },
         data: { status: 'DISMISSED' },
       });
       await tx.application.update({ where: { id: row.applicationId }, data: { status: 'ENROLLED' } });
