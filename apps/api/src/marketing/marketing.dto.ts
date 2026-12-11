@@ -10,9 +10,9 @@ import {
   MaxLength,
 } from 'class-validator';
 
-const prospectStages = ['NEW', 'INQUIRY', 'ENGAGED', 'APPLICANT', 'ADMITTED', 'DEPOSITED', 'ENROLLED', 'CLOSED'];
-const leadSources = ['WEBSITE', 'ORGANIC_SEARCH', 'PAID_SEARCH', 'SOCIAL_MEDIA', 'REFERRAL', 'EVENT', 'HIGH_SCHOOL_COUNSELOR', 'EDUCATION_AGENT', 'COMMON_APP', 'IMPORT', 'OTHER'];
-const campaignTypes = ['PROGRAM_AWARENESS', 'LEAD_NURTURE', 'EVENT_PROMOTION', 'APPLICATION_CONVERSION', 'YIELD', 'OTHER'];
+const prospectStages = ['NEW', 'INQUIRY', 'ENGAGED', 'APPLICANT', 'ADMITTED', 'DEPOSITED', 'ENROLLED', 'CLOSED'] as const;
+const leadSources = ['WEBSITE', 'ORGANIC_SEARCH', 'PAID_SEARCH', 'SOCIAL_MEDIA', 'REFERRAL', 'EVENT', 'HIGH_SCHOOL_COUNSELOR', 'EDUCATION_AGENT', 'COMMON_APP', 'IMPORT', 'OTHER'] as const;
+const campaignTypes = ['PROGRAM_AWARENESS', 'LEAD_NURTURE', 'EVENT_PROMOTION', 'APPLICATION_CONVERSION', 'YIELD', 'OTHER'] as const;
 
 export class CreateProspectDto {
   @IsString() @Length(1, 100) firstName!: string;
