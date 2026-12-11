@@ -1,3 +1,4 @@
+import { StaffInstitutionId, StaffMembershipId } from '../auth/staff-context.decorator.js';
 import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
 import { StudentEngagementService } from './student-engagement.service.js';
 import { CreateStudentInquiryDto, IngestKnowledgeDto, StudentMessageDto } from './student-engagement.dto.js';
@@ -41,16 +42,16 @@ export class StudentEngagementController {
 
   @Get('staff/knowledge')
   listKnowledge(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
   ) {
     return this.service.listKnowledgeSources(institutionId, membershipId);
   }
 
   @Post('staff/knowledge')
   ingestKnowledge(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
     @Body() body: IngestKnowledgeDto,
   ) {
     return this.service.ingestKnowledge(institutionId, membershipId, body);
@@ -58,16 +59,16 @@ export class StudentEngagementController {
 
   @Get('staff/counselor-queue')
   counselorQueue(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
   ) {
     return this.service.listCounselorQueue(institutionId, membershipId);
   }
 
   @Post('staff/counselor-queue/:escalationId/claim')
   claim(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
     @Param('escalationId') escalationId: string,
   ) {
     return this.service.claimEscalation(institutionId, membershipId, escalationId);
@@ -75,8 +76,8 @@ export class StudentEngagementController {
 
   @Post('staff/counselor-queue/:escalationId/resolve')
   resolve(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
     @Param('escalationId') escalationId: string,
   ) {
     return this.service.resolveEscalation(institutionId, membershipId, escalationId);

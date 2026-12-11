@@ -1,3 +1,4 @@
+import { StaffInstitutionId, StaffMembershipId } from '../auth/staff-context.decorator.js';
 import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
 import { AgentRunsService } from './agent-runs.service.js';
 import { CreateAgentRunDto, ReviewAgentApprovalDto } from './agent-runs.dto.js';
@@ -8,8 +9,8 @@ export class AgentRunsController {
 
   @Post()
   create(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
     @Headers('idempotency-key') idempotencyKey: string,
     @Body() body: CreateAgentRunDto,
   ) {
@@ -18,16 +19,16 @@ export class AgentRunsController {
 
   @Get()
   list(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
   ) {
     return this.service.listRuns(institutionId, membershipId);
   }
 
   @Get(':runId')
   get(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
     @Param('runId') runId: string,
   ) {
     return this.service.getRun(institutionId, membershipId, runId);
@@ -35,8 +36,8 @@ export class AgentRunsController {
 
   @Post(':runId/approval')
   review(
-    @Headers('x-institution-id') institutionId: string,
-    @Headers('x-membership-id') membershipId: string,
+    @StaffInstitutionId() institutionId: string,
+    @StaffMembershipId() membershipId: string,
     @Param('runId') runId: string,
     @Body() body: ReviewAgentApprovalDto,
   ) {
