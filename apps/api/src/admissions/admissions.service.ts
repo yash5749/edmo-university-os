@@ -256,8 +256,8 @@ export class AdmissionsService {
             status: { not: 'WITHDRAWN' },
           },
         });
-      return this.getApplication(institutionId, membershipId, created.id);
         if (existing) throw new ConflictException('This prospect already has an active application for the selected offering.');
+
         const lastAttempt = await tx.application.findFirst({
           where: { institutionId, prospectId: inquiry.prospectId, programOfferingId: offering.id },
           orderBy: { attemptNumber: 'desc' },
@@ -305,6 +305,7 @@ export class AdmissionsService {
         });
         return application;
       });
+      return this.getApplication(institutionId, membershipId, created.id);
     } catch (error) {
       if (error instanceof ConflictException) throw error;
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
