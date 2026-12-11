@@ -86,6 +86,43 @@ type ApplicationDetail = ApplicationRow & {
   reviews: Review[];
   decisions: Decision[];
 };
+type AgentRunTask = {
+  id: string;
+  sequence: number;
+  agentName: string;
+  title: string;
+  description: string;
+  toolName: string;
+  status: string;
+  requiresApproval: boolean;
+  errorMessage?: string | null;
+};
+type AgentRunResult = {
+  summary?: string;
+  applicationId?: string;
+  applicationNumber?: string;
+  reviewId?: string;
+  readiness?: string;
+  attentionItems?: string[];
+  recommendedNextSteps?: string[];
+  uncertaintyNotes?: string[];
+  savedBriefing?: { applicationNumber?: string; reviewId?: string; status?: string };
+  approval?: string;
+};
+type AgentRun = {
+  id: string;
+  objective: string;
+  workflowType: string;
+  requestedByMembershipId: string;
+  requestedBy?: { user?: { displayName?: string } };
+  createdAt: string;
+  status: string;
+  errorMessage?: string | null;
+  tasks?: AgentRunTask[];
+  approvals?: Array<{ id: string; status: string; actionSummary: string }>;
+  result?: AgentRunResult | null;
+};
+
 type Dashboard = {
   applications: number;
   awaitingDocuments: number;
@@ -121,7 +158,10 @@ export default function AdmissionsWorkspace() {
   const [reviewNotes, setReviewNotes] = useState('');
   const [decision, setDecision] = useState('ACCEPTED');
   const [decisionRationale, setDecisionRationale] = useState('');
-  const [tab, setTab] = useState<'overview' | 'applications' | 'inquiries'>('overview');
+  const [tab, setTab] = useState<'overview' | 'applications' | 'inquiries' | 'copilot'>('overview');
+  const [agentPrompt, setAgentPrompt] = useState('Prepare an evidence-completeness briefing for application NSU-2027-0001. Identify outstanding checklist evidence, extraction uncertainty and safe next steps. Do not make an admission decision.');
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
+  const [activeAgentRun, setActiveAgentRun] = useState<AgentRun | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState('');
   const [error, setError] = useState('');
@@ -133,6 +173,8 @@ export default function AdmissionsWorkspace() {
   );
   const canReview = member?.role === 'ADMISSIONS_REVIEWER' || member?.role === 'INSTITUTION_ADMIN';
   const canOperate = Boolean(member);
+  const canStartAgent = ['INSTITUTION_ADMIN', 'ADMISSIONS_OFFICER', 'ADMISSIONS_REVIEWER'].includes(member?.role ?? '');
+  const canReviewAgent = ['INSTITUTION_ADMIN', 'ADMISSIONS_OFFICER', 'ADMISSIONS_REVIEWER'].includes(member?.role ?? '');
 
   const headers = useCallback(() => ({
     'x-institution-id': context?.institution.id ?? '',
@@ -143,10 +185,11 @@ export default function AdmissionsWorkspace() {
     path: string,
     method = 'GET',
     body?: unknown,
+    extraHeaders: Record<string, string> = {},
   ): Promise<T> => {
     const response = await apiFetch(API_BASE + path, {
       method,
-      headers: { 'content-type': 'application/json', ...headers() },
+      headers: { 'content-type': 'application/json', ...headers(), ...extraHeaders },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       cache: 'no-store',
     });
@@ -166,16 +209,18 @@ export default function AdmissionsWorkspace() {
       if (!response.ok) throw new Error(payload.message || 'Failed to load admissions data.');
       return payload as T;
     };
-    const [summary, inquiryRows, offeringRows, appRows] = await Promise.all([
+    const [summary, inquiryRows, offeringRows, appRows, runRows] = await Promise.all([
       call<Dashboard>('/admissions/staff/dashboard'),
       call<Inquiry[]>('/admissions/staff/inquiries'),
       call<Offering[]>('/admissions/staff/offerings'),
       call<ApplicationRow[]>('/admissions/staff/applications'),
+      call<AgentRun[]>('/agent-runs'),
     ]);
     setDashboard(summary);
     setInquiries(inquiryRows);
     setOfferings(offeringRows);
     setApplications(appRows);
+    setAgentRuns(runRows.filter((run) => run.workflowType === 'ADMISSIONS_REVIEW'));
     setSelectedInquiryId((current) => inquiryRows.some((item) => item.id === current) ? current : inquiryRows[0]?.id ?? '');
     setOfferingId((current) => offeringRows.some((item) => item.id === current) ? current : offeringRows[0]?.id ?? '');
     setSelectedId((current) => appRows.some((item) => item.id === current) ? current : appRows[0]?.id ?? '');
@@ -224,6 +269,23 @@ export default function AdmissionsWorkspace() {
       .finally(() => setBusyKey(''));
   }, [selectedId, refreshDetail]);
 
+  useEffect(() => {
+    if (!activeAgentRun?.id || ['COMPLETED', 'FAILED', 'CANCELLED'].includes(activeAgentRun.status)) return;
+    const runId = activeAgentRun.id;
+    const timer = window.setInterval(() => {
+      void api<AgentRun>('/agent-runs/' + runId)
+        .then((run) => {
+          setActiveAgentRun(run);
+          setAgentRuns((current) => [run, ...current.filter((item) => item.id !== run.id)]);
+          if (run.status === 'COMPLETED' && run.result?.applicationId) {
+            void refreshDetail(run.result.applicationId).catch(() => undefined);
+          }
+        })
+        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not refresh admissions agent.'));
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [activeAgentRun?.id, activeAgentRun?.status, api, refreshDetail]);
+
   async function action(key: string, work: () => Promise<unknown>, success: string) {
     if (!context || !membershipId) return;
     setBusyKey(key); setError(''); setNotice('');
@@ -235,6 +297,60 @@ export default function AdmissionsWorkspace() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Admissions operation failed.');
     } finally { setBusyKey(''); }
+  }
+
+  async function startAdmissionsAgent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!agentPrompt.trim()) return;
+    setBusyKey('admissions-agent-start');
+    setError('');
+    setNotice('');
+    setActiveAgentRun(null);
+    try {
+      const created = await api<AgentRun>(
+        '/agent-runs',
+        'POST',
+        { objective: agentPrompt.trim(), workflowType: 'ADMISSIONS_REVIEW', autonomyLevel: 'SUPERVISED' },
+        { 'Idempotency-Key': 'admissions-ui-' + crypto.randomUUID() },
+      );
+      setActiveAgentRun(created);
+      setAgentRuns((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+      setNotice('Admissions copilot started. It is inspecting the review queue and preparing an advisory briefing.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not start the admissions copilot.');
+    } finally {
+      setBusyKey('');
+    }
+  }
+
+  async function openAdmissionsAgent(runId: string) {
+    setBusyKey('open-admissions-agent');
+    setError('');
+    try {
+      setActiveAgentRun(await api<AgentRun>('/agent-runs/' + runId));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not reopen the saved admissions run.');
+    } finally {
+      setBusyKey('');
+    }
+  }
+
+  async function reviewAdmissionsProposal(decisionValue: 'APPROVE' | 'REJECT') {
+    if (!activeAgentRun) return;
+    await action(
+      'admissions-agent-review',
+      () => api('/agent-runs/' + activeAgentRun.id + '/approval', 'POST', {
+        decision: decisionValue,
+        reason: decisionValue === 'APPROVE'
+          ? 'Approved the advisory reviewer briefing for saving.'
+          : 'Rejected the advisory reviewer briefing.',
+      }),
+      decisionValue === 'APPROVE'
+        ? 'Briefing approved. The worker is saving it to the application review record.'
+        : 'Briefing rejected. No application review record was changed.',
+    );
+    const latest = await api<AgentRun>('/agent-runs/' + activeAgentRun.id);
+    setActiveAgentRun(latest);
   }
 
   async function createApplication(event: FormEvent<HTMLFormElement>) {
@@ -365,7 +481,7 @@ export default function AdmissionsWorkspace() {
         <a className="ad-nav" href="/marketing">◈ Marketing operations</a>
         <a className="ad-nav" href="/student-engagement">◇ Student engagement</a>
         <div className="ad-nav-label">ADMISSIONS</div>
-        {([['overview','Overview'],['applications','Applications'],['inquiries','Student inquiries']] as const).map(([key,label]) => (
+        {([['overview','Overview'],['applications','Applications'],['inquiries','Student inquiries'],['copilot','AI Admissions Copilot']] as const).map(([key,label]) => (
           <button key={key} className={'ad-nav ad-nav-button ' + (tab === key ? 'active' : '')} onClick={() => setTab(key)}>
             {key === 'overview' ? '▦' : key === 'applications' ? '▤' : '◉'} {label}
             {key === 'inquiries' && inquiries.length ? <b>{inquiries.length}</b> : null}
@@ -384,7 +500,7 @@ export default function AdmissionsWorkspace() {
         <div className="ad-content">
           <div className="ad-title-row">
             <div><div className="ad-kicker">NORTHSTAR UNIVERSITY / ADMISSIONS</div><h1>Admissions operations</h1><p>Move student inquiries into applications, verify documents and record human decisions.</p></div>
-            <span className="ad-title-tag">MILESTONE 6 · PROTOTYPE</span>
+            <button className="ad-link-button" type="button" onClick={() => setTab('copilot')}>Open AI Admissions Copilot</button>
           </div>
           {error ? <div className="ad-alert error" role="alert">{error}</div> : null}
           {notice ? <div className="ad-alert success" role="status">{notice}</div> : null}
@@ -398,7 +514,7 @@ export default function AdmissionsWorkspace() {
           </div>
 
           <nav className="ad-tabs">
-            {([['overview','Overview'],['applications','Applications'],['inquiries','Inquiries']] as const).map(([key,label]) => (
+            {([['overview','Overview'],['applications','Applications'],['inquiries','Inquiries'],['copilot','AI Copilot']] as const).map(([key,label]) => (
               <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
             ))}
           </nav>
@@ -540,6 +656,125 @@ export default function AdmissionsWorkspace() {
               </section>
             </div>
           ) : null}
+          {tab === 'copilot' ? (
+            <div className="ad-grid">
+              <section className="ad-panel ad-span-2">
+                <div className="ad-panel-head">
+                  <div>
+                    <h2>AI Admissions Copilot</h2>
+                    <p>Inspect application completeness, document-processing status and reviewer follow-up needs.</p>
+                  </div>
+                  <span className="ad-chip">SUPERVISED AGENT</span>
+                </div>
+                <form className="ad-create-form" onSubmit={startAdmissionsAgent}>
+                  <label>
+                    Admissions objective
+                    <textarea
+                      required
+                      minLength={20}
+                      rows={4}
+                      value={agentPrompt}
+                      onChange={(event) => setAgentPrompt(event.target.value)}
+                      placeholder="Example: Prepare an evidence-completeness briefing for application NSU-2027-0001. Identify missing checklist requirements and any documents needing manual inspection. Do not make an admission decision."
+                    />
+                  </label>
+                  <button disabled={!canStartAgent || !!busyKey || !agentPrompt.trim()}>
+                    {busyKey === 'admissions-agent-start' ? 'Starting copilot…' : 'Run admissions copilot'}
+                  </button>
+                  <small className="ad-muted">Live runs require AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY is not needed for admissions. The model sees workflow metadata only—not applicant contact details, file names, document bytes or extracted personal values.</small>
+                </form>
+              </section>
+
+              <section className="ad-panel ad-span-2">
+                <div className="ad-panel-head">
+                  <div><h2>Recent admissions agent runs</h2><p>Reopen saved briefings and pending approvals.</p></div>
+                  <span className="ad-chip">{agentRuns.length} RUNS</span>
+                </div>
+                {agentRuns.slice(0, 8).map((run) => (
+                  <button
+                    className="ad-application-row"
+                    key={run.id}
+                    type="button"
+                    onClick={() => void openAdmissionsAgent(run.id)}
+                    disabled={busyKey === 'open-admissions-agent'}
+                  >
+                    <span className="ad-row-icon">✦</span>
+                    <span><strong>{run.objective}</strong><small>{run.requestedBy?.user?.displayName ?? 'Admissions staff'} · {new Date(run.createdAt).toLocaleString()}</small></span>
+                    <em className={'ad-status ' + run.status.toLowerCase()}>{titleCase(run.status)}</em>
+                  </button>
+                ))}
+                {!agentRuns.length ? <div className="ad-empty">No admissions copilot runs yet.</div> : null}
+              </section>
+
+              {activeAgentRun ? (
+                <section className="ad-panel ad-span-2">
+                  <div className="ad-panel-head">
+                    <div><h2>Agent execution</h2><p>{activeAgentRun.objective}</p></div>
+                    <span className={'ad-status ' + activeAgentRun.status.toLowerCase()}>{titleCase(activeAgentRun.status)}</span>
+                  </div>
+                  {activeAgentRun.errorMessage ? <div className="ad-alert error">{activeAgentRun.errorMessage}</div> : null}
+                  {activeAgentRun.result?.summary ? <p>{activeAgentRun.result.summary}</p> : null}
+                  {activeAgentRun.tasks?.length ? activeAgentRun.tasks.map((task) => (
+                    <div className="ad-application-row" key={task.id}>
+                      <span className="ad-row-icon">✦</span>
+                      <span><strong>{task.title}</strong><small>{task.agentName} · {task.toolName} · {task.description}</small></span>
+                      <em className={'ad-status ' + task.status.toLowerCase()}>{titleCase(task.status)}</em>
+                    </div>
+                  )) : <div className="ad-empty">Waiting for the admissions worker to plan and execute its tools…</div>}
+
+                  {activeAgentRun.result?.readiness ? (
+                    <div className="ad-principles">
+                      <div><i>01</i><span><strong>Evidence readiness: {titleCase(activeAgentRun.result.readiness)}</strong><small>{activeAgentRun.result.applicationNumber} · advisory classification derived from checklist/document states.</small></span></div>
+                    </div>
+                  ) : null}
+                  {activeAgentRun.result?.summary ? (
+                    <div className="ad-review-card">
+                      <strong>AI reviewer briefing · advisory only</strong>
+                      <p>{activeAgentRun.result.summary}</p>
+                      {activeAgentRun.result.attentionItems?.length ? <>
+                        <strong>Attention items</strong>
+                        {activeAgentRun.result.attentionItems.map((item, index) => <p key={'attention-' + index}>• {item}</p>)}
+                      </> : null}
+                      {activeAgentRun.result.recommendedNextSteps?.length ? <>
+                        <strong>Recommended procedural next steps</strong>
+                        {activeAgentRun.result.recommendedNextSteps.map((item, index) => <p key={'next-' + index}>• {item}</p>)}
+                      </> : null}
+                      {activeAgentRun.result.uncertaintyNotes?.length ? <>
+                        <strong>Uncertainty notes</strong>
+                        {activeAgentRun.result.uncertaintyNotes.map((item, index) => <p key={'uncertainty-' + index}>• {item}</p>)}
+                      </> : null}
+                    </div>
+                  ) : null}
+
+                  {activeAgentRun.status === 'WAITING_FOR_APPROVAL' ? (
+                    <div className="ad-review-card">
+                      <div className="ad-panel-head">
+                        <div><h3>Independent approval required</h3><p>{activeAgentRun.approvals?.[0]?.actionSummary ?? 'Review the briefing before it is saved.'}</p></div>
+                        <span className="ad-status pending">PENDING</span>
+                      </div>
+                      {activeAgentRun.requestedByMembershipId === member?.id ? (
+                        <div className="ad-alert">The requester cannot approve their own briefing. Switch to another admissions officer, reviewer or institution admin account.</div>
+                      ) : (
+                        <div className="ad-review-form">
+                          <button type="button" disabled={!canReviewAgent || !!busyKey} onClick={() => void reviewAdmissionsProposal('REJECT')}>Reject briefing</button>
+                          <button type="button" disabled={!canReviewAgent || !!busyKey} onClick={() => void reviewAdmissionsProposal('APPROVE')}>Approve and save briefing</button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                  {activeAgentRun.status === 'COMPLETED' ? (
+                    <div className="ad-alert success">
+                      Agent run completed. Approval: {titleCase(activeAgentRun.result?.approval ?? 'NOT SET')}.
+                      {activeAgentRun.result?.savedBriefing?.status === 'BRIEFING_SAVED'
+                        ? ' The advisory summary was saved to the active reviewer record. No admission decision or checklist change was made.'
+                        : ' No reviewer briefing was saved.'}
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+            </div>
+          ) : null}
+
           <footer className="ad-footer"><span>EDMO University OS · Admissions operations</span><span>Fictional data only · Human decision control · Private documents</span></footer>
         </div>
       </section>
