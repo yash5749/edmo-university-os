@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, Check, CircleAlert, CircleCheck, CircleX, Layers3, LayoutDashboard, Megaphone, Sparkles, Users } from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, CircleCheck, CircleX, Layers3, LayoutDashboard, Sparkles, Users } from 'lucide-react';
 import { apiFetch, loadStaffContext } from '@/lib/api';
 
 type Membership = {
@@ -448,6 +448,34 @@ export default function MarketingWorkspace() {
   }
 
   const selectedCampaign = campaigns.find((campaign) => campaign.id === selectedCampaignId) ?? null;
+  const sectionMeta = {
+    overview: {
+      eyebrow: 'WORKSPACE OVERVIEW',
+      title: 'Marketing overview',
+      description: 'A clear view of prospect growth, campaign activity and the controls protecting your audience.',
+    },
+    prospects: {
+      eyebrow: 'AUDIENCE MANAGEMENT',
+      title: 'Prospect CRM',
+      description: 'Review institution-scoped contacts, programme interests and marketing permissions.',
+    },
+    segments: {
+      eyebrow: 'AUDIENCE MANAGEMENT',
+      title: 'Audience segments',
+      description: 'Create reusable audience rules and inspect how many prospects match each segment.',
+    },
+    campaigns: {
+      eyebrow: 'CAMPAIGN OPERATIONS',
+      title: 'Campaign studio',
+      description: 'Research the market, prepare campaign drafts and move them through human review.',
+    },
+    approvals: {
+      eyebrow: 'GOVERNANCE',
+      title: 'Approval inbox',
+      description: 'Review campaign requests independently before any simulated delivery takes place.',
+    },
+  } as const;
+  const activeSection = sectionMeta[tab];
 
   return (
     <main className={'mk-shell mk-view-' + tab}>
@@ -456,7 +484,6 @@ export default function MarketingWorkspace() {
         <div className="mk-tenant"><span className="mk-tenant-avatar">N</span><span><strong>{context?.institution.name ?? 'Northstar University'}</strong><small>Demo institution</small></span></div>
         <div className="mk-nav-label">WORKSPACE</div>
         <a className="mk-nav-item" href="/"><LayoutDashboard className="mk-nav-icon" size={17} strokeWidth={1.8} />Overview</a>
-        <a className="mk-nav-item active" href="/marketing"><Megaphone className="mk-nav-icon" size={17} strokeWidth={1.8} />Marketing operations</a>
         <div className="mk-nav-label">MARKETING</div>
         {([
           { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -494,13 +521,13 @@ export default function MarketingWorkspace() {
         <div className="mk-content">
           <div className="mk-title-row">
             <div>
-              <div className="mk-eyebrow">NORTHSTAR UNIVERSITY / MARKETING</div>
-              <h1>Marketing operations</h1>
-              <p>Manage prospects, build audiences and run approved campaigns with consent controls.</p>
+              <div className="mk-eyebrow">NORTHSTAR UNIVERSITY / {activeSection.eyebrow}</div>
+              <h1>{activeSection.title}</h1>
+              <p>{activeSection.description}</p>
             </div>
             <div className="mk-title-actions">
-              <button className="mk-small-button" type="button" onClick={() => setTab('campaigns')}>
-                <Sparkles size={14}/> Open AI Copilot
+              <button className="mk-primary-button mk-header-cta" type="button" onClick={() => setTab('campaigns')}>
+                <Sparkles size={15}/> Open AI Copilot
               </button>
               <span className="mk-staff-chip">{selectedMember ? initials(selectedMember.user.displayName) : '—'}</span>
               <div><strong>{selectedMember?.user.displayName ?? 'Loading staff'}</strong><small>{prettyStatus(selectedMember?.role ?? 'DEMO')}</small></div>
@@ -511,26 +538,14 @@ export default function MarketingWorkspace() {
           {notice ? <div className="mk-alert success" role="status">{notice}</div> : null}
           {busy && !dashboard ? <div className="mk-loading">Connecting to the marketing operations API…</div> : null}
 
-          <section className="mk-stat-grid">
-            <article className="mk-stat"><span>Prospects in CRM</span><strong>{dashboard?.prospects ?? '—'}</strong><small>{dashboard?.newProspects ?? '—'} new prospects</small></article>
-            <article className="mk-stat"><span>Campaigns</span><strong>{dashboard?.campaigns ?? '—'}</strong><small>Drafts and active records</small></article>
-            <article className="mk-stat"><span>Pending approvals</span><strong>{dashboard?.pendingApprovals ?? '—'}</strong><small>Require independent review</small></article>
-            <article className="mk-stat"><span>Suppressed recipients</span><strong>{dashboard?.suppressedRecipients ?? '—'}</strong><small>Not eligible for marketing email</small></article>
-          </section>
-
-          <nav className="mk-tabbar" aria-label="Marketing workspace views">
-            {([
-              ['overview', 'Overview'],
-              ['prospects', 'Prospect CRM'],
-              ['segments', 'Audience segments'],
-              ['campaigns', 'Campaign studio'],
-              ['approvals', 'Approval inbox'],
-            ] as const).map(([id, label]) => (
-              <button key={id} type="button" className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>
-                {label}{id === 'approvals' && approvals.length > 0 ? <b>{approvals.length}</b> : null}
-              </button>
-            ))}
-          </nav>
+          {tab === 'overview' ? (
+            <section className="mk-stat-grid">
+              <article className="mk-stat"><span>Prospects in CRM</span><strong>{dashboard?.prospects ?? '—'}</strong><small>{dashboard?.newProspects ?? '—'} new prospects</small></article>
+              <article className="mk-stat"><span>Campaigns</span><strong>{dashboard?.campaigns ?? '—'}</strong><small>Drafts and active records</small></article>
+              <article className="mk-stat"><span>Pending approvals</span><strong>{dashboard?.pendingApprovals ?? '—'}</strong><small>Require independent review</small></article>
+              <article className="mk-stat"><span>Suppressed recipients</span><strong>{dashboard?.suppressedRecipients ?? '—'}</strong><small>Not eligible for marketing email</small></article>
+            </section>
+          ) : null}
 
           {tab === 'overview' ? (
             <div className="mk-grid">
@@ -671,7 +686,8 @@ export default function MarketingWorkspace() {
                 </form>
               </section>
 
-              <section className="mk-panel mk-span-2">
+              <div className="mk-agent-layout">
+              <section className="mk-panel mk-agent-runs-panel">
                 <div className="mk-panel-head">
                   <div>
                     <h2>Recent agent runs</h2>
@@ -701,7 +717,7 @@ export default function MarketingWorkspace() {
               </section>
 
               {activeAgentRun ? (
-                <section className="mk-panel mk-span-2">
+                <section className="mk-panel mk-agent-execution-panel">
                   <div className="mk-panel-head">
                     <div>
                       <h2>Agent execution</h2>
@@ -783,8 +799,17 @@ export default function MarketingWorkspace() {
                     </div>
                   ) : null}
                 </section>
-              ) : null}
-              <section className="mk-panel">
+              ) : (
+                <section className="mk-panel mk-agent-placeholder">
+                  <Sparkles size={22}/>
+                  <strong>Select a research session</strong>
+                  <p>Choose a saved run to inspect its tasks, findings, proposed strategy and approval state.</p>
+                </section>
+              )}
+              </div>
+
+              <div className="mk-campaign-management-grid">
+              <section className="mk-panel mk-create-campaign-panel">
                 <div className="mk-panel-head"><div><h2>New campaign draft</h2><p>Email only · no external delivery</p></div><span className="mk-pill">DRAFT</span></div>
                 <form className="mk-form" onSubmit={createCampaign}>
                   <label>Campaign name<input required value={campaignForm.name} onChange={(event) => setCampaignForm({ ...campaignForm, name: event.target.value })}/></label>
@@ -844,6 +869,7 @@ export default function MarketingWorkspace() {
                   </div>
                 ) : <div className="mk-empty">Create or select a campaign to open the studio.</div>}
               </section>
+              </div>
             </div>
           ) : null}
 
