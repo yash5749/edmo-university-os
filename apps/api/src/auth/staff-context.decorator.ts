@@ -1,4 +1,5 @@
-import { createParamDecorator, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { createParamDecorator, UnauthorizedException } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
 interface StaffRequestContext { institutionId: string; membershipId: string; }
 interface RequestWithStaffContext { staffContext?: StaffRequestContext; }
 function context(ctx: ExecutionContext): StaffRequestContext {

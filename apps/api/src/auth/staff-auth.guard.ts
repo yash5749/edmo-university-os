@@ -1,4 +1,5 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 interface StaffContext {
   sessionId?: string; userId?: string; institutionId: string; membershipId: string; role?: string;

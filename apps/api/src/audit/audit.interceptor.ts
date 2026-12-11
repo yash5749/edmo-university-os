@@ -1,4 +1,5 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Observable, catchError, from, mergeMap, throwError } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,7 +8,7 @@ interface HttpRequest {
   path?: string; url?: string; method?: string; baseUrl?: string; route?: { path?: string };
   params?: Record<string, string>; headers: { 'x-request-id'?: string }; staffContext?: RequestContext;
 }
-interface HttpResponse { statusCode?: number; }
+interface HttpResponse { statusCode?: number; setHeader(name: string, value: string): void; }
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
   constructor(private readonly prisma: PrismaService) {}
@@ -18,6 +19,7 @@ export class AuditInterceptor implements NestInterceptor {
     const method = (req.method ?? 'GET').toUpperCase();
     const route = (String(req.baseUrl ?? '') + String(req.route?.path ?? req.path ?? req.url ?? 'unknown')).slice(0, 1000);
     const requestId = req.headers['x-request-id'] ?? randomUUID();
+    res.setHeader('X-Request-Id', requestId);
     const principal = req.staffContext;
     const started = Date.now();
     const writeAudit = (statusCode: number) => this.record({
