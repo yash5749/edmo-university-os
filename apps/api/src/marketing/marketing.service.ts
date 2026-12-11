@@ -506,13 +506,26 @@ export class MarketingService {
       where: { id: segmentId, institutionId },
     });
     if (!segment) throw new NotFoundException('Campaign segment not found.');
+    const segmentWhere = this.segmentWhere(institutionId, objectValue(segment.definition)) as never;
+    const totalMatches = await this.prisma.prospect.count({ where: segmentWhere });
     const prospects = await this.prisma.prospect.findMany({
-      where: this.segmentWhere(institutionId, objectValue(segment.definition)) as never,
+      where: segmentWhere,
       select: { id: true },
       orderBy: { createdAt: 'asc' },
       take: 500,
     });
-    if (!prospects.length) return { total: 0, eligible: 0, suppressed: 0, truncated: false };
+    if (totalMatches > 500) {
+      return {
+        total: totalMatches,
+        returned: prospects.length,
+        eligible: 0,
+        suppressed: 0,
+        truncated: true,
+      };
+    }
+    if (!prospects.length) {
+      return { total: totalMatches, returned: 0, eligible: 0, suppressed: 0, truncated: false };
+    }
 
     const ids = prospects.map((x) => x.id);
     const consentEvents = await this.prisma.consentRecord.findMany({
