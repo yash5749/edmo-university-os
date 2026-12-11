@@ -2,7 +2,7 @@
 
 **Local base URL:** http://localhost:4000/api  
 **Global prefix:** /api  
-**Status date:** 11 December 2026
+**Status date:** 12 December 2026
 
 This is a route inventory for the controllers currently registered in the NestJS API. Request DTOs and service-layer authorization remain the source of truth for exact field validation and business rules.
 
@@ -52,7 +52,7 @@ Login accepts email and password. Membership selection accepts membershipId. See
 
 ## 4. Agent runs
 
-All routes require staff context. Run creation requires an Idempotency-Key header.
+All routes require authenticated staff context derived from the active institution membership. Run creation requires an `Idempotency-Key` header containing 8–180 characters. Reusing a key is allowed only for the same institution, requester, workflow type and objective; a conflicting reuse returns a conflict.
 
 | Method | Route | Purpose |
 |---|---|---|
@@ -61,7 +61,12 @@ All routes require staff context. Run creation requires an Idempotency-Key heade
 | GET | /api/agent-runs/:runId | Read run state and audit details |
 | POST | /api/agent-runs/:runId/approval | Approve/reject the pending request |
 
-CreateAgentRunDto accepts a 20–1500 character objective, optional workflowType MARKETING_RESEARCH or ADMISSIONS_REVIEW, and only SUPERVISED autonomy. If omitted, workflowType defaults to MARKETING_RESEARCH. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters.
+CreateAgentRunDto accepts a 20–1500 character objective, optional `workflowType` (`MARKETING_RESEARCH` or `ADMISSIONS_REVIEW`), and only `SUPERVISED` autonomy. If omitted, workflowType defaults to MARKETING_RESEARCH. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters.
+
+Workflow role matrix (applies to both run creation and approval review):
+- `MARKETING_RESEARCH`: INSTITUTION_ADMIN and MARKETING_MANAGER.
+- `ADMISSIONS_REVIEW`: INSTITUTION_ADMIN, ADMISSIONS_OFFICER and ADMISSIONS_REVIEWER.
+- The requester cannot approve their own run. The API compares the underlying user IDs, so changing membership alone for the same user does not satisfy independent review.
 
 Workflow capabilities:
 - MARKETING_RESEARCH: LLM research planning, programme/cycle reads, Tavily external search, aggregate CRM audience analysis, bounded research reflection, source-backed synthesis and independent approval before saving campaign + email DRAFT records. Requires AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY in the worker environment.
