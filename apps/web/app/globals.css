@@ -1787,3 +1787,11 @@ input:focus, select:focus, textarea:focus { border-color: #8194df; box-shadow: 0
     animation-duration: .01ms !important;
   }
 }
+
+
+/* The original prototype collapsed the navigation to a single icon on tablets.
+   Keep the labels visible in the new horizontal navigation layout. */
+@media (max-width: 820px) {
+  .mk-sidebar .mk-brand > span:last-child { display: block; }
+  .mk-sidebar .mk-nav-item:not(.active) { display: flex; }
+}
