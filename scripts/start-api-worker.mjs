@@ -42,10 +42,15 @@ process.once('SIGINT', () => shutdown('SIGINT'));
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 
 try {
-  // The API service is the single deployment entry point. Apply schema changes
-  // and idempotently seed only the fictional Northstar preview tenant.
+  // The API service is the single deployment entry point. Apply schema changes,
+  // then seed only when the synthetic Northstar fixture is missing/incomplete.
   await run('npm', ['run', 'db:migrate:deploy']);
-  await run('npm', ['run', 'db:seed']);
+  try {
+    await run('npm', ['run', 'db:verify-seed']);
+  } catch {
+    await run('npm', ['run', 'db:seed']);
+    await run('npm', ['run', 'db:verify-seed']);
+  }
 
   children.push(start('node', ['apps/api/dist/main.js']));
   children.push(start('node', ['apps/worker/dist/main.js']));
