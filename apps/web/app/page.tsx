@@ -58,7 +58,7 @@ export default function HomePage() {
         <div className="nav-section-label">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
           <a className="nav-item active" href="#overview"><span>▦</span>Overview</a>
-          <a className="nav-item" href="#marketing"><span>◈</span>Marketing</a>
+          <a className="nav-item" href="/marketing"><span>◈</span>Marketing</a>
           <a className="nav-item" href="#prospects"><span>◉</span>Prospect CRM</a>
           <a className="nav-item" href="#engagement"><span>◇</span>Student engagement</a>
           <a className="nav-item" href="#admissions"><span>▤</span>Admissions</a>
