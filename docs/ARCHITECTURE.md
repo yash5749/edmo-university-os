@@ -1,7 +1,7 @@
 # Architecture Overview
 
 **Architecture style:** modular monolith with a separately runnable background worker  
-**Status date:** 11 December 2026
+**Status date:** 12 December 2026
 
 ## 1. Architecture decisions
 
@@ -78,7 +78,7 @@ The S3-compatible adapter is implemented, but a real cloud bucket is not provisi
 
 - PostgreSQL stores institutions, memberships, prospects, consent, campaigns, student conversations, applications, documents metadata, reviews, decisions, enrollment tasks, reminders, agent run audit records and staff audit metadata.
 - Prisma uses the PostgreSQL adapter configured in the database package.
-- Redis/BullMQ transports asynchronous agent start/resume and reminder refresh jobs.
+- Redis/BullMQ transports asynchronous agent start/resume and reminder refresh jobs. Agent jobs are configured for three attempts with exponential backoff starting at three seconds; the worker processes up to two agent jobs concurrently. These are fixed prototype settings, not per-tenant concurrency controls.
 - LangGraph's PostgresSaver stores graph checkpoints in PostgreSQL, keyed by the AgentRun ID/thread ID. BullMQ is not the graph checkpoint store.
 
 ## 4. Supervised department agent workflows
@@ -276,7 +276,9 @@ The domain packages depend on the AiProvider contract in packages/ai-provider. T
 
 External market search for the marketing workflow is provided by a bounded Tavily Search API adapter configured with TAVILY_API_KEY. Search results are normalized to source URL, title, snippet, optional published date and retrieval timestamp. The admissions workflow uses institution data only and does not require Tavily.
 
-The presence of unused vendor key placeholders in .env.example does not mean Gemini or Anthropic adapters are implemented. The selectable providers are mock and OpenAI-compatible.
+The presence of unused vendor key placeholders in .env.example does not mean Gemini or Anthropic adapters are implemented. The selectable providers are mock and OpenAI-compatible. Live agent runs reject mock mode. CI injects deterministic test doubles and therefore does not measure live model quality, Tavily relevance, token cost or latency.
+
+Model token usage and request IDs are available from the provider adapter response but are not persisted as a complete per-model-call trace in the current agent domain model.
 
 ### Private documents
 
@@ -295,7 +297,9 @@ The presence of unused vendor key placeholders in .env.example does not mean Gem
 | Development tenant headers | Local-only test path; rejected in production |
 | Student session | Random opaque token; store hash and require token on conversation routes |
 | Retrieved knowledge | Treat source text as data, not instructions; validate citations |
+| External market search | Treat Tavily titles/snippets as untrusted evidence, not instructions; source URL allow-list checks provenance but does not prove that a claim is true |
 | Model output | Schema-validate and policy-check before a tool or domain write |
+| Human approval | Persist the proposal and reviewer decision; reject self-approval and re-check the approved write boundary in the worker |
 | Agent tools | Fixed allow-list; tenant-scoped domain service; audit tool calls |
 | Documents | Validate type/signature and size; use generated private storage keys |
 | External side effects | Marketing send and payment processing are not implemented |
