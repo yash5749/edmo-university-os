@@ -30,7 +30,8 @@
     "infra:up": "docker compose up -d postgres redis",
     "infra:down": "docker compose down",
     "infra:logs": "docker compose logs -f postgres redis",
-    "build:runtime-packages": "npm run db:generate && npm run build --workspace @edmo/database && npm run build --workspace @edmo/shared && npm run build --workspace @edmo/ai-provider"
+    "build:runtime-packages": "npm run db:generate && npm run build --workspace @edmo/database && npm run build --workspace @edmo/shared && npm run build --workspace @edmo/ai-provider",
+    "verify:marketing": "npm --workspace @edmo/api run verify:marketing"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

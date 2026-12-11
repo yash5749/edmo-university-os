@@ -120,3 +120,14 @@ Prisma config: `packages/database/prisma.config.ts`. Schema: `packages/database/
 - Document metadata in PostgreSQL; bytes in object storage.
 
 Northstar University and its sample data are fictional. Requirements, deadlines, consent records and decisions are not real institutional policy.
+
+
+## Marketing operations (Milestone 4)
+
+Milestone 4 adds a consent-aware prospect CRM, validated audience segments, AI-assisted email drafts, independent human campaign approval, simulated delivery and event-derived metrics.
+
+Open the workspace at `http://localhost:3000/marketing`. The local demo uses seeded Northstar University and a staff-role selector to exercise separate marketing-manager and institution-admin identities. Development requests use `x-institution-id` and `x-membership-id`; production rejects these headers.
+
+Only EMAIL is supported. Simulated delivery records synthetic SENT/DELIVERED events and never calls an email provider. Consent is re-checked immediately before each simulated delivery. An unsubscribe engagement appends a REVOKED marketing-consent record.
+
+After migrations and seed, verify the full campaign lifecycle with `npm run verify:marketing`.

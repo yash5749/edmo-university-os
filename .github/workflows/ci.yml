@@ -52,6 +52,8 @@ jobs:
         run: npm run build:runtime-packages
       - name: Verify supervised agent workflow
         run: npm run verify:agent-run --workspace @edmo/worker
+      - name: Verify marketing operations workflow
+        run: npm run verify:marketing
       - name: Type-check and build
         run: |
           npm run typecheck

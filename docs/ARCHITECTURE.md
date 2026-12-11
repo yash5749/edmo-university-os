@@ -36,6 +36,7 @@ Domain code depends on the `AiProvider` contract in `packages/ai-provider`, not 
 - PostgreSQL 17 for relational data.
 - Redis 7.4 for queues and transient coordination.
 - Object storage is introduced with document processing.
+- Marketing delivery is simulated in Milestone 4; no external email provider or live-send integration exists.
 - Vector retrieval is introduced with the student-engagement knowledge base.
 
 ## Trust boundaries

@@ -39,11 +39,17 @@
 
 ## Milestone 4 — Marketing operations
 
-- Prospect CRM and segmentation.
-- Campaign drafts and content generation.
-- Consent-aware recipient resolution.
-- Human approval and simulated delivery.
-- Campaign event tracking and metrics.
+- Institution-scoped prospect CRM with programme interests and stage filters.
+- Validated dynamic segments, preview counts and consent-aware recipient snapshots.
+- Provider-neutral AI-assisted campaign email drafts.
+- Append-only marketing consent history (grant, denial and revocation).
+- Independent campaign approval records and decisions.
+- Simulated delivery with a final consent recheck inside a serializable transaction.
+- Idempotent SENT/DELIVERED/engagement events and event-derived campaign metrics.
+
+**Exit criteria:** the synthetic Fall 2027 segment resolves three prospects with one marketing-consented recipient and two suppressions; content is generated; requester self-approval is rejected; a separate admin approves; simulated delivery records one delivery and zero external sends; unsubscribe appends a consent revocation; repeated simulation creates no duplicate delivery event; metrics reconcile to stored events.
+
+**Prototype limitation:** EMAIL is the only supported channel and delivery is simulated. Development membership headers are rejected in production.
 
 ## Milestone 5 — Student engagement
 
