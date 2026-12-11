@@ -137,35 +137,40 @@ async function main(): Promise<void> {
         attemptNumber: suffix === 'APPROVE' ? 999998 : 999999,
         status: 'AWAITING_DOCUMENTS',
         submittedAt: new Date(),
-        checklistItems: {
-          create: [
-            {
-              requirementCode: 'AGENT_TEST_TRANSCRIPT',
-              requirementName: 'High school transcript',
-              requirementType: 'HIGH_SCHOOL_TRANSCRIPT',
-              isRequired: true,
-              status: 'MISSING',
-            },
-            {
-              requirementCode: 'AGENT_TEST_ESSAY',
-              requirementName: 'Personal statement',
-              requirementType: 'PERSONAL_STATEMENT',
-              isRequired: true,
-              status: 'MISSING',
-            },
-          ],
-        },
-        reviews: {
-          create: {
-            roundNumber: 1,
-            status: 'QUEUED',
-            assignedToMembershipId: requester.id,
-          },
-        },
       },
-      include: { reviews: true },
     });
     applicationIds.push(application.id);
+    await prisma.applicationChecklistItem.createMany({
+      data: [
+        {
+          institutionId: institution.id,
+          applicationId: application.id,
+          requirementCode: 'AGENT_TEST_TRANSCRIPT',
+          requirementName: 'High school transcript',
+          requirementType: 'HIGH_SCHOOL_TRANSCRIPT',
+          isRequired: true,
+          status: 'MISSING',
+        },
+        {
+          institutionId: institution.id,
+          applicationId: application.id,
+          requirementCode: 'AGENT_TEST_ESSAY',
+          requirementName: 'Personal statement',
+          requirementType: 'PERSONAL_STATEMENT',
+          isRequired: true,
+          status: 'MISSING',
+        },
+      ],
+    });
+    await prisma.applicationReview.create({
+      data: {
+        institutionId: institution.id,
+        applicationId: application.id,
+        roundNumber: 1,
+        status: 'QUEUED',
+        assignedToMembershipId: requester.id,
+      },
+    });
     const run = await prisma.agentRun.create({
       data: {
         institutionId: institution.id,
