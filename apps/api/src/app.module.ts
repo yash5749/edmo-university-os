@@ -6,9 +6,10 @@ import { AgentRunsModule } from './agent-runs/agent-runs.module.js';
 import { MarketingModule } from './marketing/marketing.module.js';
 import { StudentEngagementModule } from './student-engagement/student-engagement.module.js';
 import { AdmissionsModule } from './admissions/admissions.module.js';
+import { EnrollmentModule } from './enrollment/enrollment.module.js';
 
 @Module({
-  imports: [PrismaModule, AgentRunsModule, MarketingModule, StudentEngagementModule, AdmissionsModule],
+  imports: [PrismaModule, AgentRunsModule, MarketingModule, StudentEngagementModule, AdmissionsModule, EnrollmentModule],
   controllers: [HealthController],
   providers: [HealthService],
 })
