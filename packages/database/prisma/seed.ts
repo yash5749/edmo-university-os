@@ -1,3 +1,16 @@
+import { createHash, randomBytes, scryptSync } from 'node:crypto';
+
+function deterministicEmbedding(input: string, dimensions = 256): number[] {
+  const vector = Array.from({ length: dimensions }, () => 0);
+  const tokens = input.toLowerCase().match(/[a-z0-9]{2,}/g) ?? [];
+  for (const token of tokens) {
+    const digest = createHash('sha256').update(token).digest();
+    const index = digest.readUInt32BE(0) % dimensions;
+    vector[index] += (digest[4] & 1) === 0 ? 1 : -1;
+  }
+  const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return norm ? vector.map((value) => value / norm) : vector;
+}
 import dotenv from 'dotenv';
 import { resolve } from 'node:path';
 import { createPrismaAdapter, PrismaClient } from '../src/index.js';
@@ -8,6 +21,16 @@ if (!connectionString) throw new Error('DATABASE_URL is required to seed Northst
 const prisma = new PrismaClient({ adapter: createPrismaAdapter(connectionString) });
 
 async function main(): Promise<void> {
+  const demoPassword = process.env.NODE_ENV === 'production'
+    ? null
+    : (process.env.DEMO_STAFF_PASSWORD ?? 'NorthstarDemo!2027');
+  const demoPasswordHash = demoPassword
+    ? (() => {
+        if (demoPassword.length < 12) throw new Error('DEMO_STAFF_PASSWORD must contain at least 12 characters.');
+        const salt = randomBytes(16).toString('hex');
+        return 'scrypt$' + salt + '$' + scryptSync(demoPassword, salt, 64).toString('hex');
+      })()
+    : null;
   const institution = await prisma.institution.upsert({
     where: { slug: 'northstar-university' },
     update: { name: 'Northstar University', status: 'ACTIVE' },
@@ -18,14 +41,17 @@ async function main(): Promise<void> {
     { email: 'admin@northstar.example', displayName: 'Northstar Admin', role: 'INSTITUTION_ADMIN' as const },
     { email: 'marketing@northstar.example', displayName: 'Marketing Manager', role: 'MARKETING_MANAGER' as const },
     { email: 'admissions@northstar.example', displayName: 'Admissions Reviewer', role: 'ADMISSIONS_REVIEWER' as const },
+    { email: 'counselor@northstar.example', displayName: 'Northstar Admissions Counselor', role: 'COUNSELOR' as const },
+    { email: 'admissions-officer@northstar.example', displayName: 'Northstar Admissions Officer', role: 'ADMISSIONS_OFFICER' as const },
+    { email: 'enrollment@northstar.example', displayName: 'Northstar Enrollment Manager', role: 'ENROLLMENT_MANAGER' as const },
   ];
   const memberships = [];
   for (const person of people) {
     const emailNormalized = person.email.toLowerCase();
     const user = await prisma.user.upsert({
       where: { emailNormalized },
-      update: { displayName: person.displayName },
-      create: { email: person.email, emailNormalized, displayName: person.displayName },
+      update: { displayName: person.displayName, passwordHash: demoPasswordHash },
+      create: { email: person.email, emailNormalized, displayName: person.displayName, passwordHash: demoPasswordHash },
     });
     memberships.push(await prisma.institutionMembership.upsert({
       where: { institutionId_userId: { institutionId: institution.id, userId: user.id } },
@@ -127,6 +153,50 @@ async function main(): Promise<void> {
     });
   }
 
+  
+  const knowledgeText =
+    'Northstar University is a fictional institution used for this EDMO prototype. ' +
+    'For the Fall 2027 intake, applications open on September 1, 2026 and the published application deadline is January 15, 2027. ' +
+    'The sample application fee is USD 50. These dates and fees are illustrative demo records, not real university policy. ' +
+    'The Bachelor of Science in Computer Science (BS-CS) is offered by the School of Computing. ' +
+    'The sample application checklist includes a high school transcript, a personal statement and a recommendation letter. ' +
+    'Applicants should consult their chosen programme offering for the final checklist and contact the admissions team when a requirement is unclear.';
+  const knowledgeHash = createHash('sha256').update(knowledgeText).digest('hex');
+  const knowledgeSource = await prisma.knowledgeSource.upsert({
+    where: { institutionId_contentHash: { institutionId: institution.id, contentHash: knowledgeHash } },
+    update: { title: 'Northstar University admissions and programme guide', sourceUrl: 'https://www.northstar.example/admissions/fall-2027', status: 'ACTIVE' },
+    create: {
+      institutionId: institution.id,
+      createdByMembershipId: memberships[3].id,
+      title: 'Northstar University admissions and programme guide',
+      sourceType: 'ADMISSIONS',
+      sourceUrl: 'https://www.northstar.example/admissions/fall-2027',
+      contentHash: knowledgeHash,
+      version: 1,
+      status: 'ACTIVE',
+    },
+  });
+  await prisma.knowledgeChunk.upsert({
+    where: { institutionId_knowledgeSourceId_chunkIndex: { institutionId: institution.id, knowledgeSourceId: knowledgeSource.id, chunkIndex: 0 } },
+    update: {
+      content: knowledgeText,
+      tokenCount: knowledgeText.split(/\s+/).length,
+      embedding: deterministicEmbedding(knowledgeText) as never,
+      embeddingProvider: 'mock',
+      embeddingModel: 'edmo-hash-embedding-256',
+    },
+    create: {
+      institutionId: institution.id,
+      knowledgeSourceId: knowledgeSource.id,
+      chunkIndex: 0,
+      content: knowledgeText,
+      tokenCount: knowledgeText.split(/\s+/).length,
+      embedding: deterministicEmbedding(knowledgeText) as never,
+      embeddingProvider: 'mock',
+      embeddingModel: 'edmo-hash-embedding-256',
+    },
+  });
+
   const applicant = await prisma.application.upsert({
     where: { institutionId_applicationNumber: { institutionId: institution.id, applicationNumber: 'NSU-2027-0001' } },
     update: { status: 'AWAITING_DOCUMENTS' },
@@ -164,18 +234,51 @@ async function main(): Promise<void> {
   });
   const enrollment = await prisma.enrollment.upsert({
     where: { institutionId_applicationId: { institutionId: institution.id, applicationId: admitted.id } },
-    update: { status: 'DEPOSIT_PENDING' },
-    create: { institutionId: institution.id, applicationId: admitted.id, status: 'DEPOSIT_PENDING', depositAmount: '250.00', depositCurrency: 'USD', depositDueAt: new Date('2027-01-05T23:59:59Z') },
+    update: {
+      status: 'DEPOSIT_PENDING',
+      offerAcceptedAt: new Date('2026-11-20T15:30:00Z'),
+      offerAcceptanceReference: 'DEMO-OFFER-ACCEPTED-0002',
+      depositAmount: '250.00',
+      depositCurrency: 'USD',
+      depositDueAt: new Date('2027-01-05T23:59:59Z'),
+    },
+    create: {
+      institutionId: institution.id,
+      applicationId: admitted.id,
+      status: 'DEPOSIT_PENDING',
+      offerAcceptedAt: new Date('2026-11-20T15:30:00Z'),
+      offerAcceptanceReference: 'DEMO-OFFER-ACCEPTED-0002',
+      depositAmount: '250.00',
+      depositCurrency: 'USD',
+      depositDueAt: new Date('2027-01-05T23:59:59Z'),
+    },
   });
   for (const task of [
-    { code: 'DEPOSIT', title: 'Submit enrollment deposit', dueAt: new Date('2027-01-05T23:59:59Z') },
-    { code: 'FINAL_TRANSCRIPT', title: 'Submit final transcript', dueAt: new Date('2027-07-15T23:59:59Z') },
-    { code: 'ORIENTATION', title: 'Register for orientation', dueAt: new Date('2027-07-30T23:59:59Z') },
+    {
+      code: 'OFFER_ACCEPTANCE',
+      title: 'Confirm acceptance of the admission offer',
+      status: 'COMPLETED' as const,
+      dueAt: new Date('2026-12-04T15:30:00Z'),
+      completedAt: new Date('2026-11-20T15:30:00Z'),
+      completedByMembershipId: memberships[5].id,
+      notes: 'Synthetic offer acceptance recorded for the demo.',
+    },
+    { code: 'DEPOSIT', title: 'Pay the enrollment deposit', status: 'PENDING' as const, dueAt: new Date('2027-01-05T23:59:59Z') },
+    { code: 'FINAL_TRANSCRIPT', title: 'Submit final transcript', status: 'PENDING' as const, dueAt: new Date('2027-07-15T23:59:59Z') },
+    { code: 'ORIENTATION', title: 'Register for orientation', status: 'PENDING' as const, dueAt: new Date('2027-07-30T23:59:59Z') },
   ]) {
     await prisma.enrollmentTask.upsert({
       where: { institutionId_enrollmentId_code: { institutionId: institution.id, enrollmentId: enrollment.id, code: task.code } },
-      update: { title: task.title, dueAt: task.dueAt },
-      create: { institutionId: institution.id, enrollmentId: enrollment.id, ...task },
+      update: {
+        title: task.title,
+        status: task.status,
+        dueAt: task.dueAt,
+        isRequired: true,
+        completedAt: task.completedAt ?? null,
+        completedByMembershipId: task.completedByMembershipId ?? null,
+        notes: task.notes ?? null,
+      },
+      create: { institutionId: institution.id, enrollmentId: enrollment.id, isRequired: true, ...task },
     });
   }
   console.info('Northstar University demo seed is ready.', { institutionId: institution.id, programs: programs.length, prospects: prospects.length });

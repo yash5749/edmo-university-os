@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "verify:agent-run": "tsx src/agent-run/verify-workflow.ts"
+    "verify:agent-run": "tsx src/agent-run/verify-workflow.ts",
+    "verify:enrollment-reminders": "tsx src/enrollment-reminders/verify-workflow.ts"
   },
   "dependencies": {
     "@edmo/ai-provider": "0.1.0",

@@ -131,3 +131,67 @@ Open the workspace at `http://localhost:3000/marketing`. The local demo uses see
 Only EMAIL is supported. Simulated delivery records synthetic SENT/DELIVERED events and never calls an email provider. Consent is re-checked immediately before each simulated delivery. An unsubscribe engagement appends a REVOKED marketing-consent record.
 
 After migrations and seed, verify the full campaign lifecycle with `npm run verify:marketing`.
+
+
+## Student engagement (Milestone 5)
+
+- Student-facing chat: `http://localhost:3000/student-chat`
+- Staff knowledge and counsellor workspace: `http://localhost:3000/student-engagement`
+- Start a chat with `POST /api/student-engagement/institutions/northstar-university/conversations`; send messages using the returned `x-student-session-token` at `/api/student-engagement/conversations/:conversationId/messages`.
+- Students can explicitly submit a counsellor inquiry. Repeated submission in one conversation is deduplicated; a new conversation reuses the normalized-email CRM prospect but creates a separate inquiry case.
+- Staff can index approved pasted text and claim/resolve counsellor escalations. URL crawling is not enabled, and the AI does not make admissions decisions.
+
+Verify the lifecycle after migrations and seeding with `npm run verify:student-engagement`.
+
+
+## Admissions operations (Milestone 6)
+
+- Staff workspace: `http://localhost:3000/admissions`
+- Create an application from a student inquiry and an open programme offering. Programme requirements are snapshotted to the application.
+- Upload PDF/text evidence through the admissions staff API. Files are written to `.private-documents/` by default, outside Next.js public assets. Override with `DOCUMENT_STORAGE_ROOT` for a private mounted volume.
+- Staff download route: `GET /api/admissions/staff/documents/:documentId/download` after supplying the development staff headers.
+- Extraction is advisory; unreadable/scanned PDFs require manual inspection. The prototype does not perform OCR.
+- Required checklist items must be human-verified or waived before a reviewer can be assigned. A completed human review is required before a staff-attributed admission decision.
+
+Run the lifecycle verifier after migrations and seeding:
+
+~~~bash
+npm run verify:admissions
+~~~
+
+
+## Enrollment and analytics (Milestone 7)
+
+- Staff workspace: `http://localhost:3000/enrollment`
+- A human `ACCEPTED` admissions decision creates an `OFFERED` enrollment and yield tasks; it does not automatically enrol the student or send an offer.
+- An `ENROLLMENT_MANAGER` or `INSTITUTION_ADMIN` records offer acceptance, configures deposit tracking, records an externally verified payment reference, updates yield tasks and confirms enrolment.
+- The application/prospect move to `ENROLLED` only after a deposit is recorded and all required tasks are completed or waived with a reason.
+- Reminder refresh derives `DUE_SOON`, `DUE_TODAY` and `OVERDUE` records from task due dates. Reminders are in-app only; no emails or SMS are sent.
+- Analytics are derived from institution-scoped prospect/application/enrollment records and explicit campaign `CONVERTED` events. They do not claim campaign causality.
+
+Run `npm run verify:enrollment` after migrations and seed.
+
+## Staff API authentication
+
+After starting PostgreSQL and running migrations and the seed, the fictional Northstar demo accounts use the local-only password in `DEMO_STAFF_PASSWORD` (default: `NorthstarDemo!2027`). Sign in:
+
+```bash
+curl -i -c cookies.txt -X POST http://localhost:4000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@northstar.example","password":"NorthstarDemo!2027"}'
+
+curl -b cookies.txt http://localhost:4000/api/auth/session
+curl -b cookies.txt -X POST http://localhost:4000/api/auth/logout
+```
+
+Select a membership with `POST /api/auth/membership` and body `{"membershipId":"..." }` when the account belongs to multiple institutions. The selected membership determines tenant scope. The session cookie is HttpOnly; browser JavaScript must not read or persist its token. Local development may still use the development context endpoints and tenant headers. Those headers are rejected in production.
+
+Staff request IDs are returned in `X-Request-Id`; authenticated staff route access metadata is persisted in `audit_logs`. The demo credentials are synthetic local/test data only.
+
+The worker performs one enrollment reminder refresh at startup and schedules an hourly repeatable BullMQ job. Reminders are in-app only; the system does not send enrollment email or SMS.
+
+### Private application-document storage
+
+Use `DOCUMENT_STORAGE_PROVIDER=local` for local development. Production defaults to `s3` and rejects local filesystem storage. Configure `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and optionally `S3_ENDPOINT` / `S3_SESSION_TOKEN`. The endpoint must use HTTPS in production and the bucket must remain private. Configure bucket-side encryption, lifecycle and recovery policies separately. The API uses AWS Signature Version 4 and does not expose object URLs.
+
+Run `npm run verify:storage` to exercise the S3-compatible adapter against a local HTTP test server.

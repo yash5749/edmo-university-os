@@ -62,3 +62,5 @@ export interface HealthResponse {
   uptimeSeconds: number;
   environment: string;
 }
+
+export const ENROLLMENT_REMINDER_QUEUE_NAME = 'edmo-enrollment-reminders';

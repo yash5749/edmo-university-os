@@ -286,6 +286,18 @@ enum EnrollmentTaskStatus {
   WAIVED
 }
 
+enum EnrollmentReminderType {
+  DUE_SOON
+  DUE_TODAY
+  OVERDUE
+}
+
+enum EnrollmentReminderStatus {
+  PENDING
+  ACKNOWLEDGED
+  DISMISSED
+}
+
 enum AgentAutonomyLevel {
   COPILOT
   SUPERVISED
@@ -342,6 +354,10 @@ model Institution {
   segments AudienceSegment[]
   campaigns Campaign[]
   agentRuns AgentRun[]
+  knowledgeSources KnowledgeSource[]
+  studentConversations StudentConversation[]
+  studentInquiries StudentInquiry[]
+  counselorEscalations CounselorEscalation[]
   @@map("institutions")
 }
 
@@ -350,9 +366,11 @@ model User {
   email String @db.VarChar(320)
   emailNormalized String @unique @db.VarChar(320)
   displayName String @db.VarChar(160)
+  passwordHash String? @db.VarChar(255)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   memberships InstitutionMembership[]
+  authSessions AuthSession[]
   @@map("users")
 }
 
@@ -378,10 +396,53 @@ model InstitutionMembership {
   reviewedAgentApprovals AgentApprovalRequest[] @relation("AgentApprovalReviewer")
   requestedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalRequester")
   reviewedCampaignApprovals CampaignApproval[] @relation("CampaignApprovalReviewer")
+  createdKnowledgeSources KnowledgeSource[] @relation("KnowledgeSourceCreator")
+  assignedCounselorEscalations CounselorEscalation[] @relation("CounselorEscalationAssignee")
+  recordedEnrollmentDeposits Enrollment[] @relation("EnrollmentDepositRecorder")
+  confirmedEnrollments Enrollment[] @relation("EnrollmentConfirmer")
+  completedEnrollmentTasks EnrollmentTask[] @relation("EnrollmentTaskCompleter")
+  acknowledgedEnrollmentReminders EnrollmentReminder[] @relation("EnrollmentReminderAcknowledger")
+  authSessions AuthSession[]
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
   @@map("institution_memberships")
+}
+
+model AuthSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  membershipId String? @db.Uuid
+  tokenHash String @unique @db.VarChar(64)
+  expiresAt DateTime @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+  lastSeenAt DateTime? @db.Timestamptz(6)
+  userAgent String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership InstitutionMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  @@index([userId, expiresAt])
+  @@index([membershipId, expiresAt])
+  @@map("auth_sessions")
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String? @db.Uuid
+  actorMembershipId String? @db.Uuid
+  actorUserId String? @db.Uuid
+  requestId String @db.Uuid
+  action String @db.VarChar(240)
+  httpMethod String @db.VarChar(10)
+  route String @db.VarChar(1000)
+  entityType String? @db.VarChar(80)
+  entityId String? @db.VarChar(80)
+  statusCode Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@index([institutionId, createdAt])
+  @@index([actorMembershipId, createdAt])
+  @@index([requestId])
+  @@map("audit_logs")
 }
 
 model AcademicProgram {
@@ -488,6 +549,7 @@ model Prospect {
   audienceMembers CampaignAudienceMember[]
   campaignEvents CampaignEvent[]
   applications Application[]
+  studentInquiries StudentInquiry[]
   @@unique([institutionId, emailNormalized])
   @@unique([institutionId, id])
   @@index([institutionId, stage, createdAt])
@@ -769,14 +831,21 @@ model Enrollment {
   institutionId String @db.Uuid
   applicationId String @db.Uuid
   status EnrollmentStatus @default(OFFERED)
+  offerAcceptedAt DateTime? @db.Timestamptz(6)
+  offerAcceptanceReference String? @db.VarChar(180)
   depositAmount Decimal? @db.Decimal(12, 2)
   depositCurrency String? @db.VarChar(3)
   depositDueAt DateTime? @db.Timestamptz(6)
   depositPaidAt DateTime? @db.Timestamptz(6)
+  depositReference String? @db.VarChar(180)
+  depositRecordedByMembershipId String? @db.Uuid
   enrolledAt DateTime? @db.Timestamptz(6)
+  enrolledByMembershipId String? @db.Uuid
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   application Application @relation(fields: [institutionId, applicationId], references: [institutionId, id], onDelete: Restrict)
+  depositRecordedBy InstitutionMembership? @relation("EnrollmentDepositRecorder", fields: [institutionId, depositRecordedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  enrolledBy InstitutionMembership? @relation("EnrollmentConfirmer", fields: [institutionId, enrolledByMembershipId], references: [institutionId, id], onDelete: Restrict)
   tasks EnrollmentTask[]
   @@unique([institutionId, applicationId])
   @@unique([institutionId, id])
@@ -791,17 +860,42 @@ model EnrollmentTask {
   title String @db.VarChar(180)
   description String? @db.Text
   status EnrollmentTaskStatus @default(PENDING)
+  isRequired Boolean @default(true)
   dueAt DateTime? @db.Timestamptz(6)
   completedAt DateTime? @db.Timestamptz(6)
+  completedByMembershipId String? @db.Uuid
+  notes String? @db.Text
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   enrollment Enrollment @relation(fields: [institutionId, enrollmentId], references: [institutionId, id], onDelete: Cascade)
+  completedBy InstitutionMembership? @relation("EnrollmentTaskCompleter", fields: [institutionId, completedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  reminders EnrollmentReminder[]
   @@unique([institutionId, enrollmentId, code])
   @@unique([institutionId, id])
   @@index([institutionId, status, dueAt])
   @@map("enrollment_tasks")
 }
 
+
+
+model EnrollmentReminder {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  enrollmentTaskId String @db.Uuid
+  reminderType EnrollmentReminderType
+  status EnrollmentReminderStatus @default(PENDING)
+  remindAt DateTime @default(now()) @db.Timestamptz(6)
+  acknowledgedAt DateTime? @db.Timestamptz(6)
+  acknowledgedByMembershipId String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  task EnrollmentTask @relation(fields: [institutionId, enrollmentTaskId], references: [institutionId, id], onDelete: Cascade)
+  acknowledgedBy InstitutionMembership? @relation("EnrollmentReminderAcknowledger", fields: [institutionId, acknowledgedByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, enrollmentTaskId])
+  @@unique([institutionId, id])
+  @@index([institutionId, status, remindAt])
+  @@map("enrollment_reminders")
+}
 
 model AgentRun {
   id String @id @default(uuid()) @db.Uuid
@@ -920,4 +1014,170 @@ model CampaignApproval {
   @@index([institutionId, campaignId, requestedAt])
   @@index([institutionId, status, requestedAt])
   @@map("campaign_approvals")
+}
+
+
+enum KnowledgeSourceType {
+  ADMISSIONS
+  PROGRAMME
+  FINANCIAL_AID
+  CAMPUS_LIFE
+  INTERNATIONAL
+  FAQ
+  POLICY
+  OTHER
+}
+
+enum KnowledgeSourceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum StudentConversationStatus {
+  ACTIVE
+  ESCALATED
+  CLOSED
+}
+
+enum StudentMessageRole {
+  STUDENT
+  ASSISTANT
+  SYSTEM
+}
+
+enum StudentInquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum CounselorEscalationStatus {
+  QUEUED
+  CLAIMED
+  RESOLVED
+  CANCELLED
+}
+
+enum CounselorEscalationPriority {
+  NORMAL
+  HIGH
+}
+
+model KnowledgeSource {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  createdByMembershipId String @db.Uuid
+  title String @db.VarChar(200)
+  sourceType KnowledgeSourceType
+  sourceUrl String? @db.VarChar(1000)
+  contentHash String @db.VarChar(64)
+  version Int @default(1)
+  status KnowledgeSourceStatus @default(ACTIVE)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy InstitutionMembership @relation("KnowledgeSourceCreator", fields: [institutionId, createdByMembershipId], references: [institutionId, id], onDelete: Restrict)
+  chunks KnowledgeChunk[]
+  @@unique([institutionId, id])
+  @@unique([institutionId, contentHash])
+  @@index([institutionId, status, updatedAt])
+  @@map("knowledge_sources")
+}
+
+model KnowledgeChunk {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  knowledgeSourceId String @db.Uuid
+  chunkIndex Int
+  content String @db.Text
+  tokenCount Int
+  embedding Json
+  embeddingProvider String @default("mock") @db.VarChar(60)
+  embeddingModel String @default("edmo-hash-embedding-256") @db.VarChar(120)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  source KnowledgeSource @relation(fields: [institutionId, knowledgeSourceId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, id])
+  @@unique([institutionId, knowledgeSourceId, chunkIndex])
+  @@index([institutionId, knowledgeSourceId])
+  @@map("knowledge_chunks")
+}
+
+model StudentConversation {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  sessionTokenHash String @db.VarChar(64)
+  status StudentConversationStatus @default(ACTIVE)
+  counselorRequested Boolean @default(false)
+  messageCount Int @default(0)
+  startedAt DateTime @default(now()) @db.Timestamptz(6)
+  lastMessageAt DateTime @default(now()) @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  messages StudentMessage[]
+  inquiries StudentInquiry[]
+  @@unique([institutionId, id])
+  @@index([institutionId, status, lastMessageAt])
+  @@map("student_conversations")
+}
+
+model StudentMessage {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  conversationId String @db.Uuid
+  role StudentMessageRole
+  content String @db.Text
+  citations Json?
+  provider String? @db.VarChar(60)
+  model String? @db.VarChar(120)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  conversation StudentConversation @relation(fields: [institutionId, conversationId], references: [institutionId, id], onDelete: Cascade)
+  @@unique([institutionId, id])
+  @@index([institutionId, conversationId, createdAt])
+  @@map("student_messages")
+}
+
+model StudentInquiry {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  conversationId String @db.Uuid
+  prospectId String @db.Uuid
+  fullName String @db.VarChar(200)
+  email String @db.VarChar(320)
+  emailNormalized String @db.VarChar(320)
+  phone String? @db.VarChar(40)
+  programmeCode String? @db.VarChar(40)
+  question String @db.Text
+  status StudentInquiryStatus @default(NEW)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  conversation StudentConversation @relation(fields: [institutionId, conversationId], references: [institutionId, id], onDelete: Cascade)
+  prospect Prospect @relation(fields: [institutionId, prospectId], references: [institutionId, id], onDelete: Restrict)
+  escalation CounselorEscalation?
+  @@unique([institutionId, id])
+  @@unique([institutionId, conversationId])
+  @@index([institutionId, emailNormalized, createdAt])
+  @@index([institutionId, status, createdAt])
+  @@map("student_inquiries")
+}
+
+model CounselorEscalation {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String @db.Uuid
+  inquiryId String @db.Uuid
+  assignedMembershipId String? @db.Uuid
+  status CounselorEscalationStatus @default(QUEUED)
+  priority CounselorEscalationPriority @default(NORMAL)
+  reason String @db.Text
+  claimedAt DateTime? @db.Timestamptz(6)
+  resolvedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  inquiry StudentInquiry @relation(fields: [institutionId, inquiryId], references: [institutionId, id], onDelete: Cascade)
+  assignedTo InstitutionMembership? @relation("CounselorEscalationAssignee", fields: [institutionId, assignedMembershipId], references: [institutionId, id], onDelete: Restrict)
+  @@unique([institutionId, id])
+  @@unique([institutionId, inquiryId])
+  @@index([institutionId, status, priority, createdAt])
+  @@index([institutionId, assignedMembershipId, status])
+  @@map("counselor_escalations")
 }

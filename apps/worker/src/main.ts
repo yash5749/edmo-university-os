@@ -1,12 +1,13 @@
 import dotenv from 'dotenv';
 import { resolve } from 'node:path';
-import { Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { Command } from '@langchain/langgraph';
 import { PostgresSaver } from '@langchain/langgraph-checkpoint-postgres';
 import { createAiProviderFromEnv } from '@edmo/ai-provider';
-import { AGENT_RUN_QUEUE_NAME, type AgentQueueJob } from '@edmo/shared';
+import { AGENT_RUN_QUEUE_NAME, ENROLLMENT_REMINDER_QUEUE_NAME, type AgentQueueJob } from '@edmo/shared';
 import { createPrismaAdapter, PrismaClient } from '@edmo/database';
 import { createAgentRunGraph } from './agent-run/graph.js';
+import { refreshEnrollmentReminders } from './enrollment-reminders/refresh-reminders.js';
 
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
 
@@ -29,6 +30,25 @@ async function bootstrap(): Promise<void> {
     ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
     maxRetriesPerRequest: null,
   };
+
+  await refreshEnrollmentReminders(prisma);
+  const reminderQueue = new Queue(ENROLLMENT_REMINDER_QUEUE_NAME, { connection });
+  await reminderQueue.add('hourly-enrollment-reminder-refresh', {}, {
+    jobId: 'hourly-enrollment-reminder-refresh',
+    repeat: { pattern: '0 * * * *' },
+  });
+  const reminderWorker = new Worker(
+    ENROLLMENT_REMINDER_QUEUE_NAME,
+    async () => refreshEnrollmentReminders(prisma),
+    { connection, concurrency: 1 },
+  );
+  reminderWorker.on('completed', (job, result: unknown) => {
+    console.info('Enrollment reminder refresh ' + (job.id ?? 'unknown') + ' completed.', result);
+  });
+  reminderWorker.on('failed', (job, error) => {
+    console.error('Enrollment reminder refresh ' + (job?.id ?? 'unknown') + ' failed:', error.message);
+  });
+  reminderWorker.on('error', (error) => console.error('EDMO reminder worker error:', error));
 
   const worker = new Worker<AgentQueueJob>(
     AGENT_RUN_QUEUE_NAME,
@@ -82,7 +102,7 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string) => {
     console.info('Received ' + signal + '; closing EDMO worker.');
-    await worker.close();
+    await Promise.all([worker.close(), reminderWorker.close(), reminderQueue.close()]);
     await checkpointer.end();
     await prisma.$disconnect();
   };

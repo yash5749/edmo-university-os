@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 /**
  * Provider-neutral model contracts and adapters.
  * Domain code must never depend directly on a model vendor SDK.
@@ -43,6 +45,7 @@ export interface AiProvider {
   generateStructured<TOutput, TSchema = unknown>(
     request: StructuredGenerationRequest<TSchema>,
   ): Promise<AiGenerationResult<TOutput>>;
+  embedTexts(texts: string[]): Promise<AiGenerationResult<number[][]>>;
 }
 
 export class AiProviderConfigurationError extends Error {
@@ -50,6 +53,19 @@ export class AiProviderConfigurationError extends Error {
     super(message);
     this.name = 'AiProviderConfigurationError';
   }
+}
+
+
+export function createDeterministicEmbedding(input: string, dimensions = 256): number[] {
+  const vector = Array.from({ length: dimensions }, () => 0);
+  const tokens = input.toLowerCase().match(/[a-z0-9]{2,}/g) ?? [];
+  for (const token of tokens) {
+    const digest = createHash('sha256').update(token).digest();
+    const index = digest.readUInt32BE(0) % dimensions;
+    vector[index] += (digest[4] & 1) === 0 ? 1 : -1;
+  }
+  const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return norm ? vector.map((value) => value / norm) : vector;
 }
 
 export class MockAiProvider implements AiProvider {
@@ -64,9 +80,85 @@ export class MockAiProvider implements AiProvider {
     };
   }
 
+  async embedTexts(texts: string[]): Promise<AiGenerationResult<number[][]>> {
+    return {
+      output: texts.map((text) => createDeterministicEmbedding(text)),
+      provider: this.name,
+      model: 'edmo-hash-embedding-256',
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+    };
+  }
+
   async generateStructured<TOutput, TSchema = unknown>(
     request: StructuredGenerationRequest<TSchema>,
   ): Promise<AiGenerationResult<TOutput>> {
+    if (request.schemaName === 'edmo_admissions_document_extraction_v1') {
+      const text = (request.metadata?.documentText ?? '').slice(0, 1000);
+      const declaredType = request.metadata?.documentType ?? null;
+      return {
+        output: {
+          detectedDocumentType: declaredType,
+          applicantName: null,
+          issuingInstitution: null,
+          dates: [],
+          identifiers: [],
+          summary: 'Mock extraction retained a text preview but did not verify identity, grades, dates or document authenticity.',
+          confidence: 0.15,
+          flags: ['MOCK_PROVIDER', 'HUMAN_DOCUMENT_REVIEW_REQUIRED'],
+        } as TOutput,
+        provider: this.name,
+        model: 'edmo-deterministic-mock',
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
+    }
+
+    if (request.schemaName === 'edmo_admissions_reviewer_summary_v1') {
+      const facts = JSON.parse(request.metadata?.reviewerFactsJson ?? '{}') as {
+        applicationNumber?: string;
+        applicantName?: string;
+        programme?: string;
+        intake?: string;
+        checklist?: Array<{ requirement: string; status: string; required: boolean }>;
+        documents?: Array<{ fileName: string; status: string }>;
+      };
+      const missing = (facts.checklist ?? []).filter((item) => item.required && !['VERIFIED', 'WAIVED'].includes(item.status));
+      return {
+        output: {
+          summary:
+            'Application ' + (facts.applicationNumber ?? 'unknown') + ' for ' +
+            (facts.applicantName ?? 'the applicant') + ' to ' + (facts.programme ?? 'the selected programme') +
+            ' (' + (facts.intake ?? 'the selected intake') + '). ' +
+            'The mock provider does not assess academic merit. ' +
+            (missing.length ? missing.length + ' required checklist item(s) remain unverified: ' + missing.map((item) => item.requirement).join(', ') + '.' : 'All required checklist items are marked verified or waived.'),
+          attentionItems: [
+            ...(missing.length ? ['Human review required for: ' + missing.map((item) => item.requirement).join(', ')] : []),
+            'Inspect original uploaded documents; mock extraction does not authenticate records.',
+          ],
+        } as TOutput,
+        provider: this.name,
+        model: 'edmo-deterministic-mock',
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
+    }
+
+    if (request.schemaName === 'edmo_student_chat_v1') {
+      const sources = JSON.parse(request.metadata?.sourcesJson ?? '[]') as Array<{
+        sourceId: string; chunkId: string; title: string; excerpt: string;
+      }>;
+      const first = sources[0];
+      return {
+        output: {
+          answer: first
+            ? 'According to ' + first.title + ': ' + first.excerpt.slice(0, 700)
+            : 'I could not find that information in the university knowledge base. You can submit an inquiry so an admissions counsellor can help.',
+          citations: first ? [{ sourceId: first.sourceId, chunkId: first.chunkId }] : [],
+        } as TOutput,
+        provider: this.name,
+        model: 'edmo-deterministic-mock',
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      };
+    }
+
     if (request.schemaName === 'edmo_campaign_content_v1') {
       const campaignName = request.metadata?.campaignName ?? 'Northstar programme';
       const objective = request.metadata?.objective ?? 'Introduce prospective students to this programme.';
@@ -157,6 +249,7 @@ export class OpenAICompatibleProvider implements AiProvider {
     private readonly apiKey: string,
     private readonly model: string,
     private readonly baseUrl = 'https://api.openai.com/v1',
+    private readonly embeddingModel = process.env.AI_EMBEDDING_MODEL ?? 'text-embedding-3-small',
   ) {
     if (!apiKey.trim()) throw new AiProviderConfigurationError('AI_API_KEY is required.');
     if (!model.trim()) throw new AiProviderConfigurationError('AI_MODEL is required.');
@@ -210,6 +303,36 @@ export class OpenAICompatibleProvider implements AiProvider {
 
   async generateText(request: TextGenerationRequest): Promise<AiGenerationResult<string>> {
     return this.complete(request, false);
+  }
+
+  async embedTexts(texts: string[]): Promise<AiGenerationResult<number[][]>> {
+    if (!texts.length) return { output: [], provider: this.name, model: this.embeddingModel };
+    const response = await fetch(this.baseUrl.replace(/\/+$/, '') + '/embeddings', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + this.apiKey, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: this.embeddingModel, input: texts }),
+      signal: AbortSignal.timeout(45_000),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 400);
+      throw new Error('AI embedding provider returned HTTP ' + response.status + ': ' + detail);
+    }
+    const body = await response.json() as {
+      data?: Array<{ index: number; embedding: number[] }>;
+      usage?: { prompt_tokens?: number; total_tokens?: number };
+    };
+    const embeddings = (body.data ?? [])
+      .sort((a, b) => a.index - b.index)
+      .map((item) => item.embedding);
+    if (embeddings.length !== texts.length || embeddings.some((v) => !Array.isArray(v) || !v.length || v.some((n) => !Number.isFinite(n)))) {
+      throw new Error('AI embedding provider returned an invalid embedding batch.');
+    }
+    return {
+      output: embeddings,
+      provider: this.name,
+      model: this.embeddingModel,
+      usage: body.usage ? { inputTokens: body.usage.prompt_tokens, totalTokens: body.usage.total_tokens } : undefined,
+    };
   }
 
   async generateStructured<TOutput, TSchema = unknown>(
