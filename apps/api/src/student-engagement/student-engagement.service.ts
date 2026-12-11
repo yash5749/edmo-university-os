@@ -229,9 +229,12 @@ export class StudentEngagementService {
     const vector = queryEmbedding.output[0] ?? [];
     const ranked = chunks.map((chunk) => {
       const embedding = jsonNumberArray(chunk.embedding);
-      const semantic = cosineSimilarity(vector, embedding);
       const lexical = lexicalScore(question, chunk.content);
-      const score = embedding.length ? semantic * 0.72 + lexical * 0.28 : lexical;
+      const compatibleEmbedding =
+        chunk.embeddingProvider === queryEmbedding.provider &&
+        chunk.embeddingModel === queryEmbedding.model;
+      const semantic = compatibleEmbedding ? cosineSimilarity(vector, embedding) : 0;
+      const score = compatibleEmbedding ? semantic * 0.72 + lexical * 0.28 : lexical;
       return { chunk, semantic, lexical, score };
     }).sort((a, b) => b.score - a.score);
 
@@ -376,23 +379,17 @@ export class StudentEngagementService {
       if (!programme) throw new BadRequestException('Selected programme is not available at this university.');
     }
 
-    const existingInquiry = await this.prisma.studentInquiry.findFirst({
-      where: {
-        institutionId: conversation.institutionId,
-        emailNormalized: email,
-        status: { in: ['NEW', 'IN_PROGRESS'] },
-        createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
-      },
+    const sameConversationInquiry = await this.prisma.studentInquiry.findFirst({
+      where: { institutionId: conversation.institutionId, conversationId: conversation.id },
       include: { escalation: true },
-      orderBy: { createdAt: 'desc' },
     });
-    if (existingInquiry) {
-      const escalation = existingInquiry.escalation ?? await this.prisma.counselorEscalation.create({
+    if (sameConversationInquiry) {
+      const escalation = sameConversationInquiry.escalation ?? await this.prisma.counselorEscalation.create({
         data: {
           institutionId: conversation.institutionId,
-          inquiryId: existingInquiry.id,
+          inquiryId: sameConversationInquiry.id,
           priority: 'NORMAL',
-          reason: 'Student requested an admissions counsellor through the chat assistant. Existing open inquiry was matched by normalized email within 30 days.',
+          reason: 'Student requested an admissions counsellor through the chat assistant.',
         },
       });
       await this.prisma.studentConversation.update({
@@ -400,11 +397,12 @@ export class StudentEngagementService {
         data: { status: 'ESCALATED', counselorRequested: true },
       });
       return {
-        inquiryId: existingInquiry.id,
+        inquiryId: sameConversationInquiry.id,
         escalationId: escalation.id,
+        prospectId: sameConversationInquiry.prospectId,
         deduplicated: true,
-        status: existingInquiry.status,
-        message: 'An open inquiry with this email already exists. Your request has been linked to the existing counsellor follow-up.',
+        status: sameConversationInquiry.status,
+        message: 'This conversation already has an inquiry. Your follow-up is linked to that existing case.',
       };
     }
 
@@ -493,6 +491,7 @@ export class StudentEngagementService {
     return {
       inquiryId: result.inquiry.id,
       escalationId: result.escalation.id,
+      prospectId: result.inquiry.prospectId,
       deduplicated: false,
       status: result.inquiry.status,
       message: 'Your inquiry has been sent to the university counselling queue.',
@@ -535,14 +534,22 @@ export class StudentEngagementService {
     const chunks = splitIntoChunks(content);
     if (!chunks.length) throw new BadRequestException('No indexable text was found in this source.');
     const embeddings: number[][] = [];
+    let embeddingProvider: string | undefined;
+    let embeddingModel: string | undefined;
     for (let offset = 0; offset < chunks.length; offset += 64) {
-      const batch = await this.aiProvider.embedTexts(chunks.slice(offset, offset + 64));
-      if (batch.output.length !== chunks.slice(offset, offset + 64).length) {
+      const batchChunks = chunks.slice(offset, offset + 64);
+      const batch = await this.aiProvider.embedTexts(batchChunks);
+      if (batch.output.length !== batchChunks.length) {
         throw new BadRequestException('Embedding provider returned a mismatched vector batch.');
       }
+      if (embeddingProvider && (embeddingProvider !== batch.provider || embeddingModel !== batch.model)) {
+        throw new BadRequestException('Embedding provider/model changed during knowledge indexing.');
+      }
+      embeddingProvider = batch.provider;
+      embeddingModel = batch.model;
       embeddings.push(...batch.output);
     }
-    if (embeddings.some((vector) => !Array.isArray(vector) || !vector.length || vector.some((n) => !Number.isFinite(n)))) {
+    if (!embeddingProvider || !embeddingModel || embeddings.some((vector) => !Array.isArray(vector) || !vector.length || vector.some((n) => !Number.isFinite(n)))) {
       throw new BadRequestException('Embedding provider returned invalid vectors.');
     }
 
@@ -571,6 +578,8 @@ export class StudentEngagementService {
           content: chunk,
           tokenCount: chunk.split(/\s+/).length,
           embedding: embeddings[index] as never,
+          embeddingProvider,
+          embeddingModel,
         })),
       });
       return created;

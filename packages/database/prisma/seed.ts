@@ -166,7 +166,13 @@ async function main(): Promise<void> {
   });
   await prisma.knowledgeChunk.upsert({
     where: { institutionId_knowledgeSourceId_chunkIndex: { institutionId: institution.id, knowledgeSourceId: knowledgeSource.id, chunkIndex: 0 } },
-    update: { content: knowledgeText, tokenCount: knowledgeText.split(/\s+/).length, embedding: [] },
+    update: {
+      content: knowledgeText,
+      tokenCount: knowledgeText.split(/\s+/).length,
+      embedding: deterministicEmbedding(knowledgeText) as never,
+      embeddingProvider: 'mock',
+      embeddingModel: 'edmo-hash-embedding-256',
+    },
     create: {
       institutionId: institution.id,
       knowledgeSourceId: knowledgeSource.id,
@@ -174,6 +180,8 @@ async function main(): Promise<void> {
       content: knowledgeText,
       tokenCount: knowledgeText.split(/\s+/).length,
       embedding: deterministicEmbedding(knowledgeText) as never,
+      embeddingProvider: 'mock',
+      embeddingModel: 'edmo-hash-embedding-256',
     },
   });
 

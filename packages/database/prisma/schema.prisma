@@ -1005,6 +1005,8 @@ model KnowledgeChunk {
   content String @db.Text
   tokenCount Int
   embedding Json
+  embeddingProvider String @default("mock") @db.VarChar(60)
+  embeddingModel String @default("edmo-hash-embedding-256") @db.VarChar(120)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   source KnowledgeSource @relation(fields: [institutionId, knowledgeSourceId], references: [institutionId, id], onDelete: Cascade)
   @@unique([institutionId, id])

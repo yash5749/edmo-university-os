@@ -132,3 +132,9 @@ ALTER TABLE "counselor_escalations" ADD CONSTRAINT "counselor_escalations_instit
   FOREIGN KEY ("institutionId", "inquiryId") REFERENCES "student_inquiries"("institutionId", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "counselor_escalations" ADD CONSTRAINT "counselor_escalations_institutionId_assignedMembershipId_fkey"
   FOREIGN KEY ("institutionId", "assignedMembershipId") REFERENCES "institution_memberships"("institutionId", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+
+-- Track vector provenance to prevent comparing incompatible embedding spaces.
+ALTER TABLE "knowledge_chunks"
+  ADD COLUMN "embeddingProvider" VARCHAR(60) NOT NULL DEFAULT 'mock',
+  ADD COLUMN "embeddingModel" VARCHAR(120) NOT NULL DEFAULT 'edmo-hash-embedding-256';
