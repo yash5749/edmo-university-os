@@ -1310,3 +1310,93 @@ label { color: #526075; font-size: 12px; font-weight: 600; }
   font-size: 15px !important;
   font-weight: 680;
 }
+
+
+/* Enrollment funnel stage tiles: these are direct children of .en-funnel,
+   not generic cards, so override their legacy dark tile backgrounds directly. */
+.edmo-workspace-route-content .en-shell .en-funnel > div,
+.edmo-workspace-route-content .en-shell .en-funnel-large > div {
+  padding: 14px 15px !important;
+  border: 1px solid #e4e9f1 !important;
+  border-radius: 9px !important;
+  background: #f8f9fc !important;
+  color: #344054 !important;
+  box-shadow: none !important;
+}
+.edmo-workspace-route-content .en-shell .en-funnel > div span,
+.edmo-workspace-route-content .en-shell .en-funnel-large > div span {
+  display: block;
+  margin: 0;
+  color: #68768b !important;
+  font-size: 12px !important;
+  font-weight: 550;
+  line-height: 1.45;
+}
+.edmo-workspace-route-content .en-shell .en-funnel > div strong,
+.edmo-workspace-route-content .en-shell .en-funnel-large > div strong {
+  display: block;
+  margin-top: 9px;
+  color: #1f2c40 !important;
+  font-size: 22px !important;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* Conversion strip was independently dark in the legacy stylesheet. */
+.edmo-workspace-route-content .en-shell .en-conversion-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 15px !important;
+  border: 1px solid #e2e8f2 !important;
+  border-radius: 9px !important;
+  color: #526176 !important;
+  background: #f4f6fb !important;
+  font-size: 12px !important;
+  line-height: 1.45;
+}
+.edmo-workspace-route-content .en-shell .en-conversion-inline strong {
+  color: #177c5b !important;
+  font-size: 16px !important;
+  font-weight: 700;
+}
+
+/* Other enrollment detail tiles also override legacy dark inner surfaces. */
+.edmo-workspace-route-content .en-shell .en-profile-facts span {
+  padding: 12px !important;
+  border: 1px solid #e7ebf2 !important;
+  border-radius: 9px !important;
+  color: #68768b !important;
+  background: #f8f9fc !important;
+  font-size: 12px !important;
+}
+.edmo-workspace-route-content .en-shell .en-profile-facts b {
+  display: block;
+  margin-top: 6px;
+  color: #29364a !important;
+  font-size: 13px !important;
+  font-weight: 650;
+}
+.edmo-workspace-route-content .en-shell .en-action-form,
+.edmo-workspace-route-content .en-shell .en-task,
+.edmo-workspace-route-content .en-shell .en-reminder-card,
+.edmo-workspace-route-content .en-shell .en-record-row,
+.edmo-workspace-route-content .en-shell .en-campaign-row {
+  color: #344054 !important;
+  background: #fff !important;
+  border-color: #e7ebf2 !important;
+}
+.edmo-workspace-route-content .en-shell .en-task-note {
+  color: #805a1d !important;
+  background: #fffaf0 !important;
+}
+
+/* Funnel values should remain legible even when a global theme is extended. */
+.edmo-workspace-route-content .en-shell .en-funnel > div *,
+.edmo-workspace-route-content .en-shell .en-funnel-large > div * {
+  opacity: 1 !important;
+  visibility: visible !important;
+  text-shadow: none !important;
+}
