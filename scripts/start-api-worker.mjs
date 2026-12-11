@@ -42,14 +42,15 @@ process.once('SIGINT', () => shutdown('SIGINT'));
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 
 try {
-  // The API service is the single deployment entry point. Apply schema changes,
-  // then seed only when the synthetic Northstar fixture is missing/incomplete.
+  // Apply schema changes, then seed only if the required synthetic baseline
+  // is absent. The read-only baseline check tolerates extra demo records and
+  // does not reset application state every time the free service restarts.
   await run('npm', ['run', 'db:migrate:deploy']);
   try {
-    await run('npm', ['run', 'db:verify-seed']);
+    await run('node', ['scripts/verify-preview-baseline.mjs']);
   } catch {
     await run('npm', ['run', 'db:seed']);
-    await run('npm', ['run', 'db:verify-seed']);
+    await run('node', ['scripts/verify-preview-baseline.mjs']);
   }
 
   children.push(start('node', ['apps/api/dist/main.js']));
