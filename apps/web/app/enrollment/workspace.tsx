@@ -22,7 +22,7 @@ type Enrolment = {
 type Reminder = { id: string; reminderType: string; status: string; remindAt: string; task: { id: string; title: string; dueAt?: string | null; enrollment: { id: string; application: { prospect: { firstName: string; lastName: string; email: string }; offering: { program: { code: string; name: string }; cycle: { name: string } } } } } };
 type Analytics = {
   generatedAt: string;
-  funnel: { prospects: number; inquiries: number; applications: number; admitted: number; offersIssued: number; offersAccepted: number; depositsPaid: number; enrolled: number };
+  funnel: { prospects: number; inquiries: number; applications: number; applicants: number; admitted: number; offersIssued: number; offersAccepted: number; depositsPaid: number; enrolled: number };
   conversionRates: Record<string, number>;
   prospectStages: Record<string, number>;
   applicationStatuses: Record<string, number>;
@@ -209,7 +209,7 @@ export default function EnrollmentWorkspace() {
           {tab === 'overview' ? <div className="en-grid">
             <section className="en-panel en-panel-wide"><div className="en-panel-head"><div><h2>Enrollment progression</h2><p>Counts are derived from current university records, not projections.</p></div><span className="en-chip">LIVE DATA</span></div>
               <div className="en-funnel">{[
-                ['Prospects',analytics?.funnel.prospects],['Applications',analytics?.funnel.applications],['Admitted',analytics?.funnel.admitted],['Offers accepted',analytics?.funnel.offersAccepted],['Deposits paid',analytics?.funnel.depositsPaid],['Enrolled',analytics?.funnel.enrolled],
+                ['Prospects',analytics?.funnel.prospects],['Applicants',analytics?.funnel.applicants],['Applicants',analytics?.funnel.applicants],['Applications',analytics?.funnel.applications],['Admitted',analytics?.funnel.admitted],['Offers accepted',analytics?.funnel.offersAccepted],['Deposits paid',analytics?.funnel.depositsPaid],['Enrolled',analytics?.funnel.enrolled],
               ].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{value ?? '—'}</strong></div>)}</div>
               <div className="en-conversion-inline">Admitted → enrolled conversion <strong>{analytics?.conversionRates.admittedToEnrolledPercent ?? 0}%</strong></div>
             </section>

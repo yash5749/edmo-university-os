@@ -108,11 +108,13 @@ export class EnrollmentService {
 
   async analytics(institutionId: string, membershipId: string) {
     await this.membership(institutionId, membershipId);
-    const [prospectTotal, stages, inquiries, applicationTotal, applicationGroups, enrollmentGroups, offersIssued, offersAccepted, depositsPaid, enrolled, events, sources] = await Promise.all([
+    const [prospectTotal, stages, inquiries, applicationTotal, distinctApplicants, acceptedDecisions, applicationGroups, enrollmentGroups, offersIssued, offersAccepted, depositsPaid, enrolled, events, sources] = await Promise.all([
       this.prisma.prospect.count({ where: { institutionId } }),
       this.prisma.prospect.groupBy({ by: ['stage'], where: { institutionId }, _count: { _all: true } }),
       this.prisma.studentInquiry.count({ where: { institutionId } }),
       this.prisma.application.count({ where: { institutionId } }),
+      this.prisma.application.findMany({ where: { institutionId }, distinct: ['prospectId'], select: { prospectId: true } }),
+      this.prisma.applicationDecision.findMany({ where: { institutionId, decision: 'ACCEPTED' }, distinct: ['applicationId'], select: { applicationId: true } }),
       this.prisma.application.groupBy({ by: ['status'], where: { institutionId }, _count: { _all: true } }),
       this.prisma.enrollment.groupBy({ by: ['status'], where: { institutionId }, _count: { _all: true } }),
       this.prisma.enrollment.count({ where: { institutionId, status: { not: 'CANCELLED' } } }),
@@ -143,14 +145,14 @@ export class EnrollmentService {
       generatedAt: new Date(),
       funnel: {
         prospects: prospectTotal, inquiries, applications: applicationTotal,
-        admitted: appCounts.ACCEPTED ?? 0, offersIssued, offersAccepted, depositsPaid, enrolled,
+        applicants: distinctApplicants.length, admitted: acceptedDecisions.length, offersIssued, offersAccepted, depositsPaid, enrolled,
       },
       conversionRates: {
-        prospectToApplicationPercent: rate(applicationTotal, prospectTotal),
-        applicationToAdmissionPercent: rate(appCounts.ACCEPTED ?? 0, applicationTotal),
+        prospectToApplicationPercent: rate(distinctApplicants.length, prospectTotal),
+        applicationToAdmissionPercent: rate(acceptedDecisions.length, applicationTotal),
         offerAcceptancePercent: rate(offersAccepted, offersIssued),
         depositPaymentPercent: rate(depositsPaid, offersAccepted),
-        admittedToEnrolledPercent: rate(enrolled, appCounts.ACCEPTED ?? 0),
+        admittedToEnrolledPercent: rate(enrolled, acceptedDecisions.length),
       },
       prospectStages: stageCounts,
       applicationStatuses: appCounts,
