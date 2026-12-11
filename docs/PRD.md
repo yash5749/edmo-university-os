@@ -2,7 +2,7 @@
 
 **Product:** EDMO University OS  
 **Document status:** Prototype requirements and delivery assessment  
-**Status date:** 11 December 2026
+**Status date:** 12 December 2026
 
 ## 1. Product definition
 
@@ -40,7 +40,7 @@ EDMO explores a unified workflow model where:
 - Deposit records represent staff-entered references to externally verified payments; EDMO itself does not process funds.
 - AI extraction and reviewer briefings are advisory.
 - Admissions decisions and final enrollment confirmation are attributed to authorized staff.
-- The AI provider boundary defaults to deterministic mock mode; an OpenAI-compatible adapter is also available.
+- General prototype AI features default to deterministic mock mode; an OpenAI-compatible adapter is also available. Both live agent workflows reject mock mode and require real OpenAI-compatible credentials; Marketing additionally requires Tavily.
 
 ## 5. Requirements and delivery status
 
@@ -85,6 +85,7 @@ EDMO explores a unified workflow model where:
 
 **Open requirements**
 - Broad orchestration across every university department, more specialized domain workflows, tool-policy administration and production operational controls.
+- Live-provider quality evaluation, prompt-injection testing, persisted model-call telemetry and operational run recovery controls.
 - Marketing live research requires AI provider and Tavily credentials; admissions live briefings require an AI provider. CI verifies both graphs with deterministic fixtures rather than live vendor calls.
 
 ### 5.3 Marketing operations
@@ -164,6 +165,8 @@ EDMO explores a unified workflow model where:
 |---|---|
 | Marketing objective drives external market research, observes evidence, requests bounded follow-up and synthesizes a cited proposal | Implemented and CI-verified with deterministic provider/search fixtures; live calls require credentials |
 | Supervised marketing proposal pauses before a write and resumes after an independent approval, creating campaign and email DRAFT records | Implemented and CI-verified |
+| Admissions objective selects an eligible application review, reads a privacy-filtered packet, produces a deterministic evidence-readiness classification and advisory briefing, and pauses before saving reviewerSummary | Implemented and CI-verified with deterministic AI fixtures; live LLM quality requires separate acceptance testing |
+| Admissions approval saves only reviewerSummary; rejection leaves the review summary unchanged and both paths preserve application status, checklist and admission-decision records | Implemented and CI-verified |
 | Approved campaign can be simulated and event metrics reconcile to stored data | Implemented and CI-verified |
 | Student can ask a question and receive a validated source citation or uncertainty fallback | Implemented and CI-verified |
 | Student inquiry can be captured and routed to a counselor queue | Implemented and CI-verified |
