@@ -1,4 +1,16 @@
 import { createHash } from 'node:crypto';
+
+function deterministicEmbedding(input: string, dimensions = 256): number[] {
+  const vector = Array.from({ length: dimensions }, () => 0);
+  const tokens = input.toLowerCase().match(/[a-z0-9]{2,}/g) ?? [];
+  for (const token of tokens) {
+    const digest = createHash('sha256').update(token).digest();
+    const index = digest.readUInt32BE(0) % dimensions;
+    vector[index] += (digest[4] & 1) === 0 ? 1 : -1;
+  }
+  const norm = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  return norm ? vector.map((value) => value / norm) : vector;
+}
 import dotenv from 'dotenv';
 import { resolve } from 'node:path';
 import { createPrismaAdapter, PrismaClient } from '../src/index.js';
@@ -161,7 +173,7 @@ async function main(): Promise<void> {
       chunkIndex: 0,
       content: knowledgeText,
       tokenCount: knowledgeText.split(/\s+/).length,
-      embedding: [],
+      embedding: deterministicEmbedding(knowledgeText) as never,
     },
   });
 

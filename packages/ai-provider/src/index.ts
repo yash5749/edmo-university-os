@@ -258,7 +258,7 @@ export class OpenAICompatibleProvider implements AiProvider {
 
   async embedTexts(texts: string[]): Promise<AiGenerationResult<number[][]>> {
     if (!texts.length) return { output: [], provider: this.name, model: this.embeddingModel };
-    const response = await fetch(this.baseUrl.replace(/\\/+$/, '') + '/embeddings', {
+    const response = await fetch(this.baseUrl.replace(/\/+$/, '') + '/embeddings', {
       method: 'POST',
       headers: { authorization: 'Bearer ' + this.apiKey, 'content-type': 'application/json' },
       body: JSON.stringify({ model: this.embeddingModel, input: texts }),

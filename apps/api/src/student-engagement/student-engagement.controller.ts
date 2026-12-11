@@ -34,6 +34,11 @@ export class StudentEngagementController {
     return this.service.createInquiry(conversationId, token, body);
   }
 
+  @Get('staff/demo-context')
+  demoContext() {
+    return this.service.getStaffDemoContext();
+  }
+
   @Get('staff/knowledge')
   listKnowledge(
     @Headers('x-institution-id') institutionId: string,

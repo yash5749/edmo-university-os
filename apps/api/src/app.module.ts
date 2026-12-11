@@ -4,9 +4,10 @@ import { HealthService } from './health/health.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { AgentRunsModule } from './agent-runs/agent-runs.module.js';
 import { MarketingModule } from './marketing/marketing.module.js';
+import { StudentEngagementModule } from './student-engagement/student-engagement.module.js';
 
 @Module({
-  imports: [PrismaModule, AgentRunsModule, MarketingModule],
+  imports: [PrismaModule, AgentRunsModule, MarketingModule, StudentEngagementModule],
   controllers: [HealthController],
   providers: [HealthService],
 })
