@@ -45,8 +45,19 @@ async function main(): Promise<void> {
   }
 
   const applicationsCount = applications.length;
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { institutionId: tenant.id, applicationId: admittedSample.id },
+    include: { tasks: true },
+  });
+  if (
+    !enrollment ||
+    enrollment.status !== 'DEPOSIT_PENDING' ||
+    !enrollment.offerAcceptedAt ||
+    enrollment.tasks.length !== 4 ||
+    !enrollment.tasks.some((task) => task.code === 'OFFER_ACCEPTANCE' && task.status === 'COMPLETED')
+  ) throw new Error('Seeded offer acceptance, deposit and yield tasks are incomplete.');
   const tasks = await prisma.enrollmentTask.count({ where: { institutionId: tenant.id } });
-  if (applicationsCount !== 2 || tasks !== 3) throw new Error('Application/enrollment record counts are incorrect.');
+  if (applicationsCount !== 2 || tasks !== 4) throw new Error('Application/enrollment record counts are incorrect.');
 
   // Defense-in-depth check: the database must reject a foreign institution's cycle.
   const otherInstitution = await prisma.institution.upsert({

@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     { email: 'admissions@northstar.example', displayName: 'Admissions Reviewer', role: 'ADMISSIONS_REVIEWER' as const },
     { email: 'counselor@northstar.example', displayName: 'Northstar Admissions Counselor', role: 'COUNSELOR' as const },
     { email: 'admissions-officer@northstar.example', displayName: 'Northstar Admissions Officer', role: 'ADMISSIONS_OFFICER' as const },
+    { email: 'enrollment@northstar.example', displayName: 'Northstar Enrollment Manager', role: 'ENROLLMENT_MANAGER' as const },
   ];
   const memberships = [];
   for (const person of people) {
@@ -223,18 +224,51 @@ async function main(): Promise<void> {
   });
   const enrollment = await prisma.enrollment.upsert({
     where: { institutionId_applicationId: { institutionId: institution.id, applicationId: admitted.id } },
-    update: { status: 'DEPOSIT_PENDING' },
-    create: { institutionId: institution.id, applicationId: admitted.id, status: 'DEPOSIT_PENDING', depositAmount: '250.00', depositCurrency: 'USD', depositDueAt: new Date('2027-01-05T23:59:59Z') },
+    update: {
+      status: 'DEPOSIT_PENDING',
+      offerAcceptedAt: new Date('2026-11-20T15:30:00Z'),
+      offerAcceptanceReference: 'DEMO-OFFER-ACCEPTED-0002',
+      depositAmount: '250.00',
+      depositCurrency: 'USD',
+      depositDueAt: new Date('2027-01-05T23:59:59Z'),
+    },
+    create: {
+      institutionId: institution.id,
+      applicationId: admitted.id,
+      status: 'DEPOSIT_PENDING',
+      offerAcceptedAt: new Date('2026-11-20T15:30:00Z'),
+      offerAcceptanceReference: 'DEMO-OFFER-ACCEPTED-0002',
+      depositAmount: '250.00',
+      depositCurrency: 'USD',
+      depositDueAt: new Date('2027-01-05T23:59:59Z'),
+    },
   });
   for (const task of [
-    { code: 'DEPOSIT', title: 'Submit enrollment deposit', dueAt: new Date('2027-01-05T23:59:59Z') },
-    { code: 'FINAL_TRANSCRIPT', title: 'Submit final transcript', dueAt: new Date('2027-07-15T23:59:59Z') },
-    { code: 'ORIENTATION', title: 'Register for orientation', dueAt: new Date('2027-07-30T23:59:59Z') },
+    {
+      code: 'OFFER_ACCEPTANCE',
+      title: 'Confirm acceptance of the admission offer',
+      status: 'COMPLETED' as const,
+      dueAt: new Date('2026-12-04T15:30:00Z'),
+      completedAt: new Date('2026-11-20T15:30:00Z'),
+      completedByMembershipId: memberships[5].id,
+      notes: 'Synthetic offer acceptance recorded for the demo.',
+    },
+    { code: 'DEPOSIT', title: 'Pay the enrollment deposit', status: 'PENDING' as const, dueAt: new Date('2027-01-05T23:59:59Z') },
+    { code: 'FINAL_TRANSCRIPT', title: 'Submit final transcript', status: 'PENDING' as const, dueAt: new Date('2027-07-15T23:59:59Z') },
+    { code: 'ORIENTATION', title: 'Register for orientation', status: 'PENDING' as const, dueAt: new Date('2027-07-30T23:59:59Z') },
   ]) {
     await prisma.enrollmentTask.upsert({
       where: { institutionId_enrollmentId_code: { institutionId: institution.id, enrollmentId: enrollment.id, code: task.code } },
-      update: { title: task.title, dueAt: task.dueAt },
-      create: { institutionId: institution.id, enrollmentId: enrollment.id, ...task },
+      update: {
+        title: task.title,
+        status: task.status,
+        dueAt: task.dueAt,
+        isRequired: true,
+        completedAt: task.completedAt ?? null,
+        completedByMembershipId: task.completedByMembershipId ?? null,
+        notes: task.notes ?? null,
+      },
+      create: { institutionId: institution.id, enrollmentId: enrollment.id, isRequired: true, ...task },
     });
   }
   console.info('Northstar University demo seed is ready.', { institutionId: institution.id, programs: programs.length, prospects: prospects.length });
