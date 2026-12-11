@@ -209,7 +209,7 @@ export default function EnrollmentWorkspace() {
           {tab === 'overview' ? <div className="en-grid">
             <section className="en-panel en-panel-wide"><div className="en-panel-head"><div><h2>Enrollment progression</h2><p>Counts are derived from current university records, not projections.</p></div><span className="en-chip">LIVE DATA</span></div>
               <div className="en-funnel">{[
-                ['Prospects',analytics?.funnel.prospects],['Applicants',analytics?.funnel.applicants],['Applicants',analytics?.funnel.applicants],['Applications',analytics?.funnel.applications],['Admitted',analytics?.funnel.admitted],['Offers accepted',analytics?.funnel.offersAccepted],['Deposits paid',analytics?.funnel.depositsPaid],['Enrolled',analytics?.funnel.enrolled],
+                ['Prospects',analytics?.funnel.prospects],['Applicants',analytics?.funnel.applicants],['Applications',analytics?.funnel.applications],['Admitted',analytics?.funnel.admitted],['Offers accepted',analytics?.funnel.offersAccepted],['Deposits paid',analytics?.funnel.depositsPaid],['Enrolled',analytics?.funnel.enrolled],
               ].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{value ?? '—'}</strong></div>)}</div>
               <div className="en-conversion-inline">Admitted → enrolled conversion <strong>{analytics?.conversionRates.admittedToEnrolledPercent ?? 0}%</strong></div>
             </section>
@@ -265,7 +265,7 @@ export default function EnrollmentWorkspace() {
           {tab === 'analytics' ? <div className="en-grid">
             <section className="en-panel en-panel-wide"><div className="en-panel-head"><div><h2>Student journey funnel</h2><p>Counts are based on current persisted records. They are not deduplicated across different applications by the same prospect.</p></div><span className="en-chip">RECORD-DERIVED</span></div>
               <div className="en-funnel en-funnel-large">{[
-                ['Prospects',analytics?.funnel.prospects],['Inquiries',analytics?.funnel.inquiries],['Applications',analytics?.funnel.applications],['Admitted',analytics?.funnel.admitted],['Offers accepted',analytics?.funnel.offersAccepted],['Deposits paid',analytics?.funnel.depositsPaid],['Enrolled',analytics?.funnel.enrolled],
+                ['Prospects',analytics?.funnel.prospects],['Inquiries',analytics?.funnel.inquiries],['Applicants',analytics?.funnel.applicants],['Applications',analytics?.funnel.applications],['Admitted',analytics?.funnel.admitted],['Offers accepted',analytics?.funnel.offersAccepted],['Deposits paid',analytics?.funnel.depositsPaid],['Enrolled',analytics?.funnel.enrolled],
               ].map(([label,value])=><div key={String(label)}><span>{label}</span><strong>{value??'—'}</strong></div>)}</div>
             </section>
             <section className="en-panel"><div className="en-panel-head"><div><h2>Conversion rates</h2><p>Stage-to-stage ratios</p></div></div>
