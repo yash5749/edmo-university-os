@@ -30,8 +30,7 @@ export class HealthService implements OnModuleDestroy {
 
   async getReadiness() {
     await this.prisma.$queryRawUnsafe('SELECT 1');
-    const redis = await this.queue.client;
-    await redis.ping();
+    await this.queue.getJobCounts('wait', 'active', 'delayed');
     return {
       status: 'ready' as const,
       service: 'edmo-api',
