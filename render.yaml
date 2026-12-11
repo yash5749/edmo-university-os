@@ -50,10 +50,7 @@ services:
       - key: WORKER_ENABLED
         value: "true"
       - key: WEB_ORIGIN
-        fromService:
-          type: web
-          name: edmo-web
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
+        value: https://edmo-web.onrender.com
       - key: EDMO_DEMO_MODE
         value: "true"
       - key: DEMO_STAFF_PASSWORD
