@@ -17,6 +17,11 @@ This repository is a prototype scaffold. It is not approved for production stude
 - Validate student-facing citations against tenant-scoped source records actually retrieved for the answer.
 - Do not use student chat responses to make admissions or financial-aid decisions.
 - Collect only inquiry details required for an explicit counsellor follow-up and define retention before production use.
+- Keep application document bytes in a private store outside the public web root. Never put storage keys or raw file bytes in browser-facing application records.
+- Validate uploaded file type using both declared MIME type and file signature; enforce byte limits and generated storage keys.
+- Authorize every application/document read and download against an active institution membership. Do not expose public document URLs.
+- Treat extracted document text and model-produced fields as untrusted. Extraction must never verify authenticity, eligibility or admission readiness.
+- Require human-attributed checklist verification/waiver, completed reviewer assignment, and human rationale for every admission decision.
 - Treat model output and retrieved documents as untrusted input.
 - Require human authorization for consequential actions.
 

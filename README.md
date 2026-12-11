@@ -142,3 +142,19 @@ After migrations and seed, verify the full campaign lifecycle with `npm run veri
 - Staff can index approved pasted text and claim/resolve counsellor escalations. URL crawling is not enabled, and the AI does not make admissions decisions.
 
 Verify the lifecycle after migrations and seeding with `npm run verify:student-engagement`.
+
+
+## Admissions operations (Milestone 6)
+
+- Staff workspace: `http://localhost:3000/admissions`
+- Create an application from a student inquiry and an open programme offering. Programme requirements are snapshotted to the application.
+- Upload PDF/text evidence through the admissions staff API. Files are written to `.private-documents/` by default, outside Next.js public assets. Override with `DOCUMENT_STORAGE_ROOT` for a private mounted volume.
+- Staff download route: `GET /api/admissions/staff/documents/:documentId/download` after supplying the development staff headers.
+- Extraction is advisory; unreadable/scanned PDFs require manual inspection. The prototype does not perform OCR.
+- Required checklist items must be human-verified or waived before a reviewer can be assigned. A completed human review is required before a staff-attributed admission decision.
+
+Run the lifecycle verifier after migrations and seeding:
+
+~~~bash
+npm run verify:admissions
+~~~

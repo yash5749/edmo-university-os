@@ -31,9 +31,22 @@ async function main(): Promise<void> {
     throw new Error('Seeded knowledge vector or embedding provenance is missing.');
   }
 
-  const applications = await prisma.application.count({ where: { institutionId: tenant.id } });
+  const applications = await prisma.application.findMany({
+    where: { institutionId: tenant.id },
+    include: { checklistItems: true, reviews: true, decisions: true },
+  });
+  const documentReviewSample = applications.find((application) => application.applicationNumber === 'NSU-2027-0001');
+  const admittedSample = applications.find((application) => application.applicationNumber === 'NSU-2027-0002');
+  if (!documentReviewSample || documentReviewSample.checklistItems.length !== 3 || documentReviewSample.reviews.length !== 1) {
+    throw new Error('Seeded application checklist/reviewer workflow is incomplete.');
+  }
+  if (!admittedSample || admittedSample.decisions.length !== 1 || admittedSample.status !== 'ACCEPTED') {
+    throw new Error('Seeded accepted application and human-attributed decision are missing.');
+  }
+
+  const applicationsCount = applications.length;
   const tasks = await prisma.enrollmentTask.count({ where: { institutionId: tenant.id } });
-  if (applications !== 2 || tasks !== 3) throw new Error('Application/enrollment record counts are incorrect.');
+  if (applicationsCount !== 2 || tasks !== 3) throw new Error('Application/enrollment record counts are incorrect.');
 
   // Defense-in-depth check: the database must reject a foreign institution's cycle.
   const otherInstitution = await prisma.institution.upsert({

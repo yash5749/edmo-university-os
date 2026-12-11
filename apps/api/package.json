@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:marketing": "tsx src/marketing/verify-workflow.ts",
-    "verify:student-engagement": "tsx src/student-engagement/verify-workflow.ts"
+    "verify:student-engagement": "tsx src/student-engagement/verify-workflow.ts",
+    "verify:admissions": "tsx src/admissions/verify-workflow.ts"
   },
   "dependencies": {
     "@edmo/database": "0.1.0",

@@ -32,6 +32,7 @@ async function main(): Promise<void> {
     { email: 'marketing@northstar.example', displayName: 'Marketing Manager', role: 'MARKETING_MANAGER' as const },
     { email: 'admissions@northstar.example', displayName: 'Admissions Reviewer', role: 'ADMISSIONS_REVIEWER' as const },
     { email: 'counselor@northstar.example', displayName: 'Northstar Admissions Counselor', role: 'COUNSELOR' as const },
+    { email: 'admissions-officer@northstar.example', displayName: 'Northstar Admissions Officer', role: 'ADMISSIONS_OFFICER' as const },
   ];
   const memberships = [];
   for (const person of people) {

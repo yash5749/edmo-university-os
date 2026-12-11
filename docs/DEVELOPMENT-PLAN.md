@@ -68,10 +68,21 @@
 
 ## Milestone 6 — Admissions operations
 
-- Applications and requirement checklists.
-- Document storage and extraction.
-- Validation and reviewer summaries.
-- Human review and decision recording.
+- Create applications from student inquiries and institution-scoped prospects.
+- Validate open programme offerings and snapshot programme requirements per application.
+- Enforce application lifecycle transitions and prevent duplicate active applications.
+- Upload PDF/text evidence to private local storage with size/type/signature checks, safe names and SHA-256 checksums.
+- Serve authenticated staff downloads only; never expose storage paths or public URLs.
+- Extract a basic text layer from PDFs/text and generate provider-neutral advisory metadata.
+- Persist versioned extraction outputs with confidence and flags; low-confidence and unreadable documents remain NEEDS_REVIEW.
+- Require human-attributed checklist verification or reasoned waiver before READY_FOR_REVIEW.
+- Generate a neutral AI-assisted reviewer briefing from persisted records.
+- Assign reviewer cases, capture human notes, and require a completed review before a human decision.
+- Record immutable decision history with a staff identity, rationale and reference.
+
+**Exit criteria:** create an application from a student inquiry; snapshot the three BS-CS requirements; prevent a duplicate active application; keep incomplete evidence in AWAITING_DOCUMENTS; round-trip a private upload and checksum; reject invalid PDF signatures; mark extraction advisory/low-confidence; only human verification/waiver moves an application to READY_FOR_REVIEW; generate a reviewer summary; prevent an unassigned officer from completing the review; require completed review before accepting/rejecting/waitlisting/deferring; update prospect stage only after a human decision.
+
+**Prototype limitations:** private local filesystem storage (not S3), PDF text-layer extraction only (no OCR/scanned-document processing), PDF and plain text only, 10 MB upload limit, development-only staff membership headers, and synthetic data only.
 
 ## Milestone 7 — Enrollment and analytics
 
