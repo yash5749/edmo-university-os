@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import { apiFetch, loadStaffContext } from '@/lib/api';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 type Membership = { id: string; role: string; user: { displayName: string; email: string } };
@@ -65,7 +66,7 @@ export default function EnrollmentWorkspace() {
   }), [context, membershipId]);
 
   const api = useCallback(async <T,>(path: string, method = 'GET', body?: unknown): Promise<T> => {
-    const response = await fetch(API_BASE + path, {
+    const response = await apiFetch(API_BASE + path, {
       method, headers: { 'content-type': 'application/json', ...headers() },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }), cache: 'no-store',
     });
@@ -80,7 +81,7 @@ export default function EnrollmentWorkspace() {
   const refresh = useCallback(async (ctx: Context, memberId: string) => {
     const h = { 'x-institution-id': ctx.institution.id, 'x-membership-id': memberId };
     const get = async <T,>(path: string) => {
-      const response = await fetch(API_BASE + path, { headers: h, cache: 'no-store' });
+      const response = await apiFetch(API_BASE + path, { headers: h, cache: 'no-store' });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Enrollment API request failed.');
       return payload as T;
@@ -99,11 +100,8 @@ export default function EnrollmentWorkspace() {
     let cancelled = false;
     async function initialize() {
       try {
-        const response = await fetch(API_BASE + '/enrollment/staff/demo-context', { cache: 'no-store' });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || 'Could not load enrollment context.');
+        const ctx = await loadStaffContext<Context>('/enrollment/staff/demo-context');
         if (cancelled) return;
-        const ctx = payload as Context;
         setContext(ctx);
         const preferred = ctx.memberships.find((item) => item.role === 'ENROLLMENT_MANAGER') ?? ctx.memberships[0];
         if (preferred) { setMembershipId(preferred.id); await refresh(ctx, preferred.id); }

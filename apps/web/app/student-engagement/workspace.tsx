@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { apiFetch, loadStaffContext } from '@/lib/api';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 type Membership = { id: string; role: string; user: { displayName: string; email: string } };
@@ -15,7 +16,7 @@ type Escalation = {
 };
 
 async function api<T>(path: string, ctx: DemoContext, membershipId: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(API_BASE + path, {
+  const response = await apiFetch(API_BASE + path, {
     method,
     headers: { 'content-type': 'application/json', 'x-institution-id': ctx.institution.id, 'x-membership-id': membershipId },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -54,11 +55,8 @@ export default function StudentEngagementWorkspace() {
     let cancelled = false;
     async function load() {
       try {
-        const response = await fetch(API_BASE + '/student-engagement/staff/demo-context', { cache: 'no-store' });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || 'Could not load staff demo context.');
+        const ctx = await loadStaffContext<DemoContext>('/student-engagement/staff/demo-context');
         if (cancelled) return;
-        const ctx = data as DemoContext;
         setContext(ctx);
         const preferred = ctx.memberships.find((member) => member.role === 'COUNSELOR') ?? ctx.memberships[0];
         if (preferred) { setMembershipId(preferred.id); await refresh(ctx, preferred.id); }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
+import { apiFetch, loadStaffContext } from '@/lib/api';
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 
@@ -143,7 +144,7 @@ export default function AdmissionsWorkspace() {
     method = 'GET',
     body?: unknown,
   ): Promise<T> => {
-    const response = await fetch(API_BASE + path, {
+    const response = await apiFetch(API_BASE + path, {
       method,
       headers: { 'content-type': 'application/json', ...headers() },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -160,7 +161,7 @@ export default function AdmissionsWorkspace() {
   const refresh = useCallback(async (ctx: DemoContext, memberId: string) => {
     const h = { 'x-institution-id': ctx.institution.id, 'x-membership-id': memberId };
     const call = async <T,>(path: string): Promise<T> => {
-      const response = await fetch(API_BASE + path, { headers: h, cache: 'no-store' });
+      const response = await apiFetch(API_BASE + path, { headers: h, cache: 'no-store' });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Failed to load admissions data.');
       return payload as T;
@@ -190,11 +191,8 @@ export default function AdmissionsWorkspace() {
     let cancelled = false;
     async function initialize() {
       try {
-        const response = await fetch(API_BASE + '/admissions/staff/demo-context', { cache: 'no-store' });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || 'Could not load admissions staff context.');
+        const ctx = await loadStaffContext<DemoContext>('/admissions/staff/demo-context');
         if (cancelled) return;
-        const ctx = payload as DemoContext;
         setContext(ctx);
         const preferred = ctx.memberships.find((item) => item.role === 'ADMISSIONS_REVIEWER')
           ?? ctx.memberships[0];
@@ -260,7 +258,7 @@ export default function AdmissionsWorkspace() {
       const data = new FormData();
       data.set('documentType', documentType);
       data.set('file', file);
-      const response = await fetch(API_BASE + '/admissions/staff/applications/' + detail.id + '/documents', {
+      const response = await apiFetch(API_BASE + '/admissions/staff/applications/' + detail.id + '/documents', {
         method: 'POST',
         headers: headers(),
         body: data,
@@ -282,7 +280,7 @@ export default function AdmissionsWorkspace() {
     if (!context) return;
     setBusyKey('download-' + documentId); setError('');
     try {
-      const response = await fetch(API_BASE + '/admissions/staff/documents/' + documentId + '/download', {
+      const response = await apiFetch(API_BASE + '/admissions/staff/documents/' + documentId + '/download', {
         headers: headers(),
         cache: 'no-store',
       });

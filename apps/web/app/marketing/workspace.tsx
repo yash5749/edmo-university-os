@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
+import { apiFetch, loadStaffContext } from '@/lib/api';
 
 type Membership = {
   id: string;
@@ -141,7 +142,7 @@ export default function MarketingWorkspace() {
       headers['x-institution-id'] = context.institution.id;
       headers['x-membership-id'] = membershipId;
     }
-    const response = await fetch(API_BASE + path, {
+    const response = await apiFetch(API_BASE + path, {
       method,
       headers,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -166,7 +167,7 @@ export default function MarketingWorkspace() {
       'x-membership-id': memberId,
     };
     const call = async <T,>(path: string): Promise<T> => {
-      const response = await fetch(API_BASE + path, { headers: h, cache: 'no-store' });
+      const response = await apiFetch(API_BASE + path, { headers: h, cache: 'no-store' });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Failed to load ' + path);
       return payload as T;
@@ -201,11 +202,8 @@ export default function MarketingWorkspace() {
     let cancelled = false;
     async function initialize() {
       try {
-        const response = await fetch(API_BASE + '/marketing/demo-context', { cache: 'no-store' });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || 'Could not load the Northstar demo context.');
+        const demo = await loadStaffContext<DemoContext>('/marketing/demo-context');
         if (cancelled) return;
-        const demo = payload as DemoContext;
         setContext(demo);
         const preferred = demo.memberships.find((item) => item.role === 'MARKETING_MANAGER')
           ?? demo.memberships[0];
@@ -451,7 +449,7 @@ export default function MarketingWorkspace() {
                 <div className="mk-filter-row"><input value={prospectQuery} onChange={(event) => setProspectQuery(event.target.value)} placeholder="Search name or email" /><button onClick={() => {
                   if (!context || !membershipId) return;
                   setBusyKey('search');
-                  fetch(API_BASE + '/marketing/prospects?q=' + encodeURIComponent(prospectQuery), {
+                  apiFetch(API_BASE + '/marketing/prospects?q=' + encodeURIComponent(prospectQuery), {
                     headers: { 'x-institution-id': context.institution.id, 'x-membership-id': membershipId },
                   }).then((response) => response.json()).then((rows: Prospect[]) => setProspects(rows)).catch((reason: Error) => setError(reason.message)).finally(() => setBusyKey(''));
                 }}>Search</button></div>
