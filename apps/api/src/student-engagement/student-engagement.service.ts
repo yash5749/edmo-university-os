@@ -106,9 +106,35 @@ function jsonNumberArray(value: unknown): number[] {
 @Injectable()
 export class StudentEngagementService {
   private readonly aiProvider: AiProvider;
+  private readonly sessionRate = new Map<string, { windowStartedAt: number; count: number }>();
 
   constructor(private readonly prisma: PrismaService) {
     this.aiProvider = createAiProviderFromEnv();
+  }
+
+  async getStaffDemoContext() {
+    if (process.env.NODE_ENV === 'production') {
+      throw new NotFoundException('Demo staff context is only available in local development.');
+    }
+    const institution = await this.prisma.institution.findUnique({
+      where: { slug: 'northstar-university' },
+      select: { id: true, slug: true, name: true },
+    });
+    if (!institution) throw new NotFoundException('Seed Northstar University before opening student engagement.');
+    const memberships = await this.prisma.institutionMembership.findMany({
+      where: {
+        institutionId: institution.id,
+        status: 'ACTIVE',
+        role: { in: [...COUNSELOR_ROLES] },
+      },
+      orderBy: { role: 'asc' },
+      select: {
+        id: true,
+        role: true,
+        user: { select: { displayName: true, email: true } },
+      },
+    });
+    return { institution, memberships };
   }
 
   private async getStaffMembership(institutionId: string, membershipId: string) {
@@ -169,6 +195,14 @@ export class StudentEngagementService {
   async sendMessage(conversationId: string, sessionToken: string, rawMessage: string) {
     const conversation = await this.getConversation(conversationId, sessionToken);
     const question = requireText(rawMessage, 'Message', 2000);
+    const nowMs = Date.now();
+    const rate = this.sessionRate.get(conversationId);
+    if (!rate || nowMs - rate.windowStartedAt >= 60_000) {
+      this.sessionRate.set(conversationId, { windowStartedAt: nowMs, count: 1 });
+    } else {
+      if (rate.count >= 12) throw new ConflictException('Please slow down. You can send up to 12 messages per minute in this conversation.');
+      rate.count += 1;
+    }
     if (conversation.messageCount >= 80) {
       throw new ConflictException('This conversation has reached its message limit. Start a new conversation or request a counsellor.');
     }
