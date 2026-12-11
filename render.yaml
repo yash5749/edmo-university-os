@@ -26,11 +26,11 @@ services:
         value: "true"
       - key: NEXT_PUBLIC_API_URL
         value: /api
-      - key: API_INTERNAL_HOST
+      - key: API_PUBLIC_HOST
         fromService:
-          type: web
           name: edmo-core
-          property: hostport
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
 
   - type: web
     name: edmo-core
