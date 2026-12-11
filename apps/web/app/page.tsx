@@ -37,7 +37,8 @@ export default function HomePage() {
           <a className="nav-item" href="/marketing"><span>◈</span>Marketing</a>
           <a className="nav-item" href="#prospects"><span>◉</span>Prospect CRM</a>
           <a className="nav-item" href="/student-engagement"><span>◇</span>Student engagement</a>
-          <a className="nav-item" href="#admissions"><span>▤</span>Admissions</a>
+          <a className="nav-item" href="/admissions"><span>▤</span>Admissions operations</a>
+          <a className="nav-item" href="/admissions"><span>▤</span>Admissions</a>
           <a className="nav-item" href="#enrollment"><span>⌂</span>Enrollment</a>
           <a className="nav-item" href="#analytics"><span>▥</span>Analytics</a>
         </nav>
