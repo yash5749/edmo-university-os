@@ -27,7 +27,7 @@ The API and worker are co-located only to keep the first preview on free compute
 5. Wait for both web services to report Live/Healthy. The core service applies migrations, verifies the required Northstar baseline and seeds only if that baseline is missing before starting the API and worker.
 6. After the services are Live, add the AI/Tavily/S3 secrets in the `edmo-core` Environment settings. Render then restarts the service with the new settings. Do not paste secrets into GitHub, this document, issue comments or application logs.
 
-The Blueprint wires `WEB_ORIGIN` and `API_PUBLIC_HOST` from each service's assigned Render hostname, so the default hostnames do not need to be guessed. If you attach a custom web domain, update `WEB_ORIGIN` on `edmo-core` manually to that exact HTTPS origin. Hostname references refresh on Blueprint sync if you rename/recreate a service. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
+The Blueprint wires `WEB_ORIGIN` and `API_PUBLIC_HOST` directly from each service's built-in `RENDER_EXTERNAL_HOSTNAME`, so the default hostnames do not need to be guessed. If you attach a custom web domain, update `WEB_ORIGIN` on `edmo-core` manually to that exact HTTPS origin. Hostname references refresh on Blueprint sync if you rename/recreate a service. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
 
 ## 3. Required environment values
 
