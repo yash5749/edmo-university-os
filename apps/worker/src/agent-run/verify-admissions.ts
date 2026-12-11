@@ -140,7 +140,6 @@ async function main(): Promise<void> {
         checklistItems: {
           create: [
             {
-              institutionId: institution.id,
               requirementCode: 'AGENT_TEST_TRANSCRIPT',
               requirementName: 'High school transcript',
               requirementType: 'HIGH_SCHOOL_TRANSCRIPT',
@@ -148,7 +147,6 @@ async function main(): Promise<void> {
               status: 'MISSING',
             },
             {
-              institutionId: institution.id,
               requirementCode: 'AGENT_TEST_ESSAY',
               requirementName: 'Personal statement',
               requirementType: 'PERSONAL_STATEMENT',
@@ -159,7 +157,6 @@ async function main(): Promise<void> {
         },
         reviews: {
           create: {
-            institutionId: institution.id,
             roundNumber: 1,
             status: 'QUEUED',
             assignedToMembershipId: requester.id,
