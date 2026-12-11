@@ -415,7 +415,12 @@ export class AdmissionsService {
         summary: 'Application ' + application.applicationNumber + ' moved to ' + nextStatus + ' by ' + staff.user.displayName + '.',
       },
     });
-    return { applicationId: updated.id, applicationNumber: updated.applicationNumber, status: updated.status, missingRequirements: missing.map((item) => item.requirementName) };
+    return {
+      applicationId: updated.id,
+      applicationNumber: updated.applicationNumber,
+      status: updated.status,
+      incompleteRequirements: incomplete.map((item) => item.requirementName),
+    };
   }
 
   private validateUploadedFile(file: DocumentFileInput): { fileName: string; contentType: string } {
@@ -742,21 +747,24 @@ export class AdmissionsService {
         throw new ConflictException('The linked document is unavailable or rejected.');
       }
     }
-    const updated = await this.prisma.applicationChecklistItem.update({
-      where: { id: item.id },
-      data: {
-        status: input.status,
-        notes,
-        verifiedByMembershipId: ['VERIFIED', 'WAIVED', 'REJECTED'].includes(input.status) ? staff.id : null,
-        verifiedAt: ['VERIFIED', 'WAIVED', 'REJECTED'].includes(input.status) ? new Date() : null,
-      },
-    });
-    if (input.status === 'REJECTED' && item.receivedDocumentId) {
-      await this.prisma.applicationDocument.updateMany({
-        where: { institutionId, id: item.receivedDocumentId, applicationId },
-        data: { status: 'REJECTED' },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const checklist = await tx.applicationChecklistItem.update({
+        where: { id: item.id },
+        data: {
+          status: input.status,
+          notes,
+          verifiedByMembershipId: ['VERIFIED', 'WAIVED', 'REJECTED'].includes(input.status) ? staff.id : null,
+          verifiedAt: ['VERIFIED', 'WAIVED', 'REJECTED'].includes(input.status) ? new Date() : null,
+        },
       });
-    }
+      if (item.receivedDocumentId && ['VERIFIED', 'REJECTED'].includes(input.status)) {
+        await tx.applicationDocument.updateMany({
+          where: { institutionId, id: item.receivedDocumentId, applicationId },
+          data: { status: input.status === 'VERIFIED' ? 'VERIFIED' : 'REJECTED' },
+        });
+      }
+      return checklist;
+    });
     await this.refreshApplicationDocumentReadiness(institutionId, applicationId);
     await this.prisma.interaction.create({
       data: {
