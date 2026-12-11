@@ -13,3 +13,7 @@ coverage/
 .vscode/*
 !.vscode/extensions.json
 **/generated/prisma/
+packages/database/.agents*
+packages/database/.claude*
+packages/database/.windsurf*
+packages/database/skills-lock.json
