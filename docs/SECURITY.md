@@ -1,59 +1,115 @@
-# Security and Data Handling Baseline
+# Security and Data Handling
 
-This repository is a prototype scaffold. It is not approved for production student data.
+**Security posture:** prototype baseline; not approved for production student records  
+**Status date:** 11 December 2026
 
-## Required controls as features are implemented
+## 1. Non-negotiable data rule
 
-- Enforce institution/tenant scope in every service and query.
-- Use role-based access control and least privilege.
-- Store credentials in environment variables or managed secrets; never commit `.env` files.
-- Restrict document access using authenticated, short-lived access mechanisms.
-- Encrypt traffic in transit and storage at rest in production.
-- Keep sensitive student data out of logs, prompts, analytics events and error messages unless explicitly required and protected.
-- Record access to sensitive records and all state-changing agent tool calls.
-- Define retention and deletion policies with the institution.
-- Use consent and channel-specific opt-out state before marketing communication.
-- Student chat sessions must use high-entropy opaque tokens; persist only token hashes.
-- Validate student-facing citations against tenant-scoped source records actually retrieved for the answer.
-- Do not use student chat responses to make admissions or financial-aid decisions.
-- Collect only inquiry details required for an explicit counsellor follow-up and define retention before production use.
-- Keep application document bytes in a private store outside the public web root. Never put storage keys or raw file bytes in browser-facing application records.
-- Validate uploaded file type using both declared MIME type and file signature; enforce byte limits and generated storage keys.
-- Authorize every application/document read and download against an active institution membership. Do not expose public document URLs.
-- Treat extracted document text and model-produced fields as untrusted. Extraction must never verify authenticity, eligibility or admission readiness.
-- Require human-attributed checklist verification/waiver, completed reviewer assignment, and human rationale for every admission decision.
-- Only an authorized enrollment manager or institution administrator can record offer acceptance, configure deposit tracking, record a verified deposit reference, waive yield tasks or confirm enrolment.
-- Deposit records are tracking assertions, not payment processing. Integrate a verified payment provider and reconciliation controls before using real financial records.
-- Yield reminders are in-app only. Do not send enrollment messages unless channel-specific consent, delivery approvals, suppression and audit controls are integrated.
-- Label funnel/conversion metrics with their data definitions. A campaign CONVERTED event is attribution metadata and is not proof of causal lift.
-- Treat model output and retrieved documents as untrusted input.
-- Require human authorization for consequential actions.
+Use fictional Northstar University data only. Do not upload real student education records, transcripts, passports, immigration documents, financial-aid records, payment evidence or personal contact records to this repository or its demo environment.
 
-## Staff authentication and audit baseline
+This repository does not establish compliance with FERPA, CAN-SPAM, TCPA or any other legal/regulatory framework. A real deployment requires institution-specific privacy, security, legal, contractual and operational review.
 
-- Staff sign-in verifies a per-user scrypt password hash; plaintext passwords are never stored.
-- Login issues a random 256-bit opaque session token. Only its SHA-256 digest is persisted in PostgreSQL.
-- The token is held in an HttpOnly, SameSite=Strict cookie scoped to /api; production cookies use Secure and sessions expire after 12 hours.
-- Staff users select one of their active institution memberships. The API derives institution and membership context from the session, not from client-supplied tenant headers.
-- Development tenant headers remain available only outside production. Production staff routes reject them.
-- Staff route access and responses are written to audit_logs with actor, tenant, route, request ID and status metadata; request bodies and document/chat content are excluded.
-- Mutating cookie-authenticated requests validate Origin against WEB_ORIGIN when an Origin header is supplied.
-- Logout revokes the server-side session; inactive memberships and suspended institutions are rejected on every authenticated request.
+## 2. Controls implemented in code
 
-## Remaining production controls
+### Staff authentication and sessions
 
-This is a prototype authentication baseline, not a complete enterprise identity service. Password reset, MFA, SSO/SAML/OIDC, distributed login throttling/account lockout, forced password rotation, session refresh, formal audit retention/export controls and independent penetration testing are not implemented. The shared demo password is for local/test data only. Do not run the synthetic seed in a production environment or use real student records before institutional security review.
+- Staff passwords are verified against per-user scrypt password hashes; plaintext passwords are not stored.
+- Login creates a random 256-bit opaque token. Only its SHA-256 digest is persisted in AuthSession.
+- The browser receives an HttpOnly, SameSite=Strict cookie scoped to /api.
+- Production cookies use Secure.
+- Sessions expire after 12 hours and can be revoked on logout.
+- Staff can select one of their active InstitutionMembership records.
+- Authenticated requests derive institution and membership context from the selected server-side session.
+- Inactive memberships and suspended institutions are rejected during authentication.
 
-## Compliance note
+### Development-only tenant context
 
-FERPA, CAN-SPAM, TCPA and other obligations depend on the institution, data, communication channel and operational arrangement. This prototype does not establish legal compliance. Any real deployment requires review by the institution's privacy, security and legal teams, appropriate contracts, and production controls.
+- Local workflow verifiers can supply both x-institution-id and x-membership-id headers.
+- This header path is available only when NODE_ENV is not production.
+- Production staff routes require a valid staff session and do not accept caller-supplied tenant headers as authority.
+- Demo-context endpoints support the local prototype setup; do not treat them as a production access model.
 
-## Demo data
+### Authorization and tenant isolation
 
-Use fictional names and synthetic academic records only. Never upload real student transcripts, passports, immigration documents, financial-aid records or other education records to this repository or its demo environment.
+- Staff request paths are protected by the staff authentication guard.
+- Domain services independently load membership records and enforce required roles for each operation.
+- Tenant-owned reads and writes are filtered by institution context.
+- Prisma relations use institution-scoped composite keys in the domain model to prevent cross-institution references at the database layer.
+- Model output cannot add tools to the registered agent tool set or bypass service authorization.
 
-## Private document storage provider
+### CSRF and browser boundary
 
-Local development and CI use the filesystem adapter. Production defaults to the S3-compatible adapter and refuses to use the local filesystem. Configure a private, non-public bucket, HTTPS endpoint, restricted credentials with only the required object read/write/delete permissions, and a region. The API signs each object request with AWS Signature Version 4; raw object URLs are not returned to browsers. For AWS, prefer short-lived credentials supplied by the deployment secret/identity mechanism. S3-compatible providers can use `S3_ENDPOINT`.
+- Cookie-authenticated mutating staff requests validate the Origin header against WEB_ORIGIN when an Origin header is present.
+- CORS is configured for the expected web origin with credentials enabled.
+- The session token is not returned in the login response body and should not be read or persisted by browser JavaScript.
 
-The adapter does not configure bucket policy, server-side encryption, lifecycle retention, versioning or replication. Those must be configured and verified at the storage account before production use.
+### Audit and request handling
+
+- API request completion uses request identifiers returned in X-Request-Id.
+- Staff route audit metadata records actor, tenant, route, HTTP method, request ID and response status.
+- Audit records do not capture request bodies or student document/chat content.
+- DTO validation strips unknown fields and rejects non-whitelisted properties.
+
+### Student conversation sessions
+
+- Public student chat start creates an opaque bearer token for the conversation.
+- The database stores a hash of that token, not the raw token.
+- Message and inquiry requests require x-student-session-token.
+- Student inquiry capture is distinct from marketing consent.
+- Public chat rate limiting is process-local; it is not a distributed abuse-control system.
+
+### Private application documents
+
+- Upload accepts PDF and UTF-8 text only, with a 10 MB limit.
+- File validation uses declared type and file signature checks.
+- Storage keys are generated by the server; path traversal and unsafe keys are rejected.
+- SHA-256 checksums are stored for uploaded files.
+- Files are kept outside the web public directory.
+- Downloads require an authorized staff membership and use private, no-store response headers.
+- PostgreSQL stores document metadata and an opaque storage key; it does not expose a public object URL.
+
+### AI and retrieved content
+
+- Model output is not trusted until schema and policy validation.
+- Agent tools are fixed and allow-listed; the model cannot execute arbitrary SQL or shell commands.
+- Student knowledge content is treated as data, not as instructions.
+- Answer citations are checked against source chunks retrieved for that answer.
+- Document extraction and reviewer summaries are advisory; they do not verify authenticity, eligibility or admission readiness.
+- Admission and final enrollment decisions require staff attribution and domain-state validation.
+
+## 3. Document storage configuration
+
+Local development uses the filesystem adapter by default. Its root is .private-documents unless DOCUMENT_STORAGE_ROOT is configured. The adapter creates private directories/files and validates storage keys.
+
+Production defaults to the S3-compatible adapter and refuses local filesystem storage. Configure:
+- DOCUMENT_STORAGE_PROVIDER=s3
+- S3_REGION
+- S3_BUCKET
+- S3_ACCESS_KEY_ID
+- S3_SECRET_ACCESS_KEY
+- optionally S3_ENDPOINT and S3_SESSION_TOKEN
+
+The application signs object requests with AWS Signature Version 4 and requires HTTPS for the S3 endpoint in production.
+
+The repository does **not** configure or verify the real bucket's public-access block, bucket policy, server-side encryption, versioning, lifecycle retention, replication, backup or recovery. Those are deployment responsibilities. CI verifies the S3-compatible adapter against a local HTTP test server; that does not certify a cloud account.
+
+## 4. Remaining production controls
+
+The following controls are not implemented or not independently verified:
+
+- SSO/SAML/OIDC, MFA, password reset, recovery, forced reset and enterprise provisioning.
+- Distributed login throttling, account lockout policy, bot protection and advanced session lifecycle.
+- Centralized secret manager integration and credential rotation.
+- Formal audit retention, export, tamper-evidence and operational review.
+- Distributed rate limiting for public chat.
+- Production object-store bucket policy, encryption, retention and disaster recovery configuration.
+- Application-level encryption and key management for sensitive fields.
+- Production TLS termination, network segmentation, WAF and security monitoring configuration.
+- Load, resilience, disaster-recovery and independent penetration testing.
+- Formal privacy impact assessment, data-processing agreements and regulatory review.
+
+## 5. Operational warning
+
+The local defaults in .env.example, the seeded demo accounts and synthetic Northstar records are strictly for local/test use. Do not expose the demo environment publicly with default credentials. Do not copy the demo database or seed into production.
+
+Before using real institutional data, define data classification, retention, deletion, consent, incident response, access review, backup/restore, encryption, vendor and legal controls with the institution's responsible teams.
