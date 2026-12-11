@@ -68,7 +68,9 @@ async function bootstrap(): Promise<void> {
       if (['COMPLETED', 'CANCELLED', 'FAILED'].includes(run.status)) return { runId, status: run.status, skipped: true };
 
       const config = { configurable: { thread_id: runId } };
-      const graph = run.workflowType === 'ADMISSIONS_REVIEW' ? admissionsGraph : marketingGraph;
+      const graph = (run.workflowType === 'ADMISSIONS_REVIEW' ? admissionsGraph : marketingGraph) as unknown as {
+        invoke(input: unknown, config: { configurable: { thread_id: string } }): Promise<unknown>;
+      };
       if (job.data.action === 'start') {
         if (run.status === 'WAITING_FOR_APPROVAL') return { runId, status: run.status, skipped: true };
         await graph.invoke({
