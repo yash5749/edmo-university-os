@@ -366,9 +366,11 @@ model User {
   email String @db.VarChar(320)
   emailNormalized String @unique @db.VarChar(320)
   displayName String @db.VarChar(160)
+  passwordHash String? @db.VarChar(255)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
   memberships InstitutionMembership[]
+  authSessions AuthSession[]
   @@map("users")
 }
 
@@ -400,10 +402,47 @@ model InstitutionMembership {
   confirmedEnrollments Enrollment[] @relation("EnrollmentConfirmer")
   completedEnrollmentTasks EnrollmentTask[] @relation("EnrollmentTaskCompleter")
   acknowledgedEnrollmentReminders EnrollmentReminder[] @relation("EnrollmentReminderAcknowledger")
+  authSessions AuthSession[]
   @@unique([institutionId, userId])
   @@unique([institutionId, id])
   @@index([institutionId, role, status])
   @@map("institution_memberships")
+}
+
+model AuthSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  membershipId String? @db.Uuid
+  tokenHash String @unique @db.VarChar(64)
+  expiresAt DateTime @db.Timestamptz(6)
+  revokedAt DateTime? @db.Timestamptz(6)
+  lastSeenAt DateTime? @db.Timestamptz(6)
+  userAgent String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership InstitutionMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  @@index([userId, expiresAt])
+  @@index([membershipId, expiresAt])
+  @@map("auth_sessions")
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  institutionId String? @db.Uuid
+  actorMembershipId String? @db.Uuid
+  actorUserId String? @db.Uuid
+  requestId String @db.Uuid
+  action String @db.VarChar(240)
+  httpMethod String @db.VarChar(10)
+  route String @db.VarChar(1000)
+  entityType String? @db.VarChar(80)
+  entityId String? @db.VarChar(80)
+  statusCode Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@index([institutionId, createdAt])
+  @@index([actorMembershipId, createdAt])
+  @@index([requestId])
+  @@map("audit_logs")
 }
 
 model AcademicProgram {
