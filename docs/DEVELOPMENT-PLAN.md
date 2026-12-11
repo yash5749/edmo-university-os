@@ -1,6 +1,6 @@
 # Development Plan and Delivery Record
 
-**Status date:** 11 December 2026
+**Status date:** 12 December 2026
 
 This plan records the delivered prototype state. It is not a statement of production readiness. Every milestone below has implementation in the repository and a corresponding automated verifier or set of CI checks.
 
@@ -60,7 +60,7 @@ This plan records the delivered prototype state. It is not a statement of produc
 **Shared controls**
 - Workflow-specific roles, fixed tool registries, idempotent tool-call audit, persisted AgentRun/AgentTask/AgentToolCall/AgentApprovalRequest and independent requester/reviewer enforcement.
 
-**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools. Live model/search calls require credentials; CI uses deterministic fixtures.
+**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools. Live model/search calls require credentials; CI uses deterministic fixtures. The fixtures verify workflow and authority boundaries, not provider connectivity or output quality. The live acceptance procedure is documented in [Agent Execution](AGENT-EXECUTION.md).
 
 ### 4. Marketing operations — implemented; delivery simulated
 
@@ -152,6 +152,7 @@ Prioritize future work only after deciding which production boundary is needed:
 - OCR/document processing service with evidence and confidence thresholds.
 - Vector search infrastructure and knowledge-source lifecycle/versioning.
 - Expanded agent specialists with separate, permission-scoped tool registries and human approval policies.
+- Live model/search acceptance runs, an evaluation set for grounding and prompt-injection resistance, model-call cost/latency tracing and quality monitoring.
 - Production telemetry, alerting, backups/restore drills, load testing and security assessment.
 
 These items are future scope, not features implied by the current prototype milestone completion.
