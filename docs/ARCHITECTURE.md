@@ -41,6 +41,9 @@ Domain code depends on the `AiProvider` contract in `packages/ai-provider`, not 
 - Student-facing conversations use random bearer tokens stored as hashes. Student inquiries remain separate from marketing consent.
 - Admissions document bytes are stored in a private local directory outside the web root; only tenant-scoped metadata and opaque storage keys are stored in PostgreSQL. PDF extraction reads text layers and is not OCR.
 - Document extraction and reviewer summaries are advisory outputs. Checklist verification, review completion and admission decisions require attributed human staff actions.
+- An accepted human admission decision creates an OFFERED enrollment record. Offer acceptance, deposit configuration, staff-verified payment and final enrolment are separate transitions.
+- Yield reminders are persisted in-app records generated from task due dates. No external communication or payment is initiated by the prototype.
+- Funnel analytics are derived from CRM, application, enrollment and explicit campaign conversion records; rates are snapshots, not cohort-retention analysis.
 
 ## Trust boundaries
 

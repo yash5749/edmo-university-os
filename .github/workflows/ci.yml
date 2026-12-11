@@ -58,6 +58,8 @@ jobs:
         run: npm run verify:student-engagement
       - name: Verify admissions workflow
         run: npm run verify:admissions
+      - name: Verify enrollment and analytics workflow
+        run: npm run verify:enrollment
       - name: Type-check and build
         run: |
           npm run typecheck

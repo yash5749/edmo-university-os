@@ -86,9 +86,21 @@
 
 ## Milestone 7 — Enrollment and analytics
 
-- Yield tasks and reminders.
-- Funnel and campaign analytics derived from records.
-- Role-based workspaces and dashboards.
+- Automatically create an OFFERED enrollment and yield tasks after an authorized human ACCEPTED decision.
+- Record applicant offer acceptance with a reference and staff attribution.
+- Configure deposit amount/currency/due date without processing payment or sending an invoice.
+- Record staff-verified deposit amount/reference and enforce an exact amount match.
+- Track offer acceptance, deposit, final transcript and orientation tasks.
+- Require every required task to be COMPLETED or WAIVED with a reason before a staff member confirms ENROLLED.
+- Persist staff-attributed task and final enrollment actions.
+- Derive in-app DUE_SOON, DUE_TODAY and OVERDUE reminders from due dates; allow staff acknowledgement/dismissal.
+- Derive prospect/application/admission/offer/deposit/enrollment funnel metrics from tenant-scoped records.
+- Attribute campaign conversions only from explicit CampaignEvent CONVERTED records.
+- Provide an enrollment manager workspace and dashboards.
+
+**Exit criteria:** accepted admission creates one OFFERED enrollment and three yield tasks; unauthorized staff cannot record acceptance; configured deposit is required before payment recording; wrong payment amount is rejected; payment reference and confirming staff are persisted without EDMO handling funds; reminders are correctly classified and idempotent; acknowledged reminders are not reopened; incomplete required tasks block enrolment; final enrolment updates application and prospect stages together; analytics reconcile to seeded and synthetic records.
+
+**Prototype limitations:** offer acceptance/deposit confirmation are staff-recorded, not student self-service/payment-gateway events; reminders are in-app only and refreshed on demand (no external email/SMS or scheduler); campaign conversion events are attribution inputs, not causal proof.
 
 ## Milestone 8 — Hardening and delivery
 

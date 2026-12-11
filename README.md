@@ -158,3 +158,15 @@ Run the lifecycle verifier after migrations and seeding:
 ~~~bash
 npm run verify:admissions
 ~~~
+
+
+## Enrollment and analytics (Milestone 7)
+
+- Staff workspace: `http://localhost:3000/enrollment`
+- A human `ACCEPTED` admissions decision creates an `OFFERED` enrollment and yield tasks; it does not automatically enrol the student or send an offer.
+- An `ENROLLMENT_MANAGER` or `INSTITUTION_ADMIN` records offer acceptance, configures deposit tracking, records an externally verified payment reference, updates yield tasks and confirms enrolment.
+- The application/prospect move to `ENROLLED` only after a deposit is recorded and all required tasks are completed or waived with a reason.
+- Reminder refresh derives `DUE_SOON`, `DUE_TODAY` and `OVERDUE` records from task due dates. Reminders are in-app only; no emails or SMS are sent.
+- Analytics are derived from institution-scoped prospect/application/enrollment records and explicit campaign `CONVERTED` events. They do not claim campaign causality.
+
+Run `npm run verify:enrollment` after migrations and seed.

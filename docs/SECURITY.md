@@ -22,6 +22,10 @@ This repository is a prototype scaffold. It is not approved for production stude
 - Authorize every application/document read and download against an active institution membership. Do not expose public document URLs.
 - Treat extracted document text and model-produced fields as untrusted. Extraction must never verify authenticity, eligibility or admission readiness.
 - Require human-attributed checklist verification/waiver, completed reviewer assignment, and human rationale for every admission decision.
+- Only an authorized enrollment manager or institution administrator can record offer acceptance, configure deposit tracking, record a verified deposit reference, waive yield tasks or confirm enrolment.
+- Deposit records are tracking assertions, not payment processing. Integrate a verified payment provider and reconciliation controls before using real financial records.
+- Yield reminders are in-app only. Do not send enrollment messages unless channel-specific consent, delivery approvals, suppression and audit controls are integrated.
+- Label funnel/conversion metrics with their data definitions. A campaign CONVERTED event is attribution metadata and is not proof of causal lift.
 - Treat model output and retrieved documents as untrusted input.
 - Require human authorization for consequential actions.
 
