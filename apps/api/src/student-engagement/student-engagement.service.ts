@@ -199,6 +199,11 @@ export class StudentEngagementService {
     const rate = this.sessionRate.get(conversationId);
     if (!rate || nowMs - rate.windowStartedAt >= 60_000) {
       this.sessionRate.set(conversationId, { windowStartedAt: nowMs, count: 1 });
+      if (this.sessionRate.size > 10_000) {
+        for (const [sessionId, entry] of this.sessionRate) {
+          if (nowMs - entry.windowStartedAt >= 60_000) this.sessionRate.delete(sessionId);
+        }
+      }
     } else {
       if (rate.count >= 12) throw new ConflictException('Please slow down. You can send up to 12 messages per minute in this conversation.');
       rate.count += 1;
@@ -309,6 +314,10 @@ export class StudentEngagementService {
       const candidatePairs = new Set(candidates.map((item) => item.sourceId + ':' + item.chunkId));
       citations = Array.isArray(generated.output?.citations)
         ? generated.output.citations.filter((citation) =>
+            typeof citation === 'object' &&
+            citation !== null &&
+            typeof citation.sourceId === 'string' &&
+            typeof citation.chunkId === 'string' &&
             candidatePairs.has(citation.sourceId + ':' + citation.chunkId),
           ).slice(0, 5)
         : [];
@@ -520,14 +529,33 @@ export class StudentEngagementService {
       try { parsed = new URL(sourceUrl); } catch { throw new BadRequestException('Source URL must be a valid HTTPS URL.'); }
       if (parsed.protocol !== 'https:') throw new BadRequestException('Only HTTPS source references are allowed.');
     }
-    const digest = hash(content);
+    const digest = hash(JSON.stringify({ title, sourceType: input.sourceType, sourceUrl, content }));
     const duplicate = await this.prisma.knowledgeSource.findFirst({
       where: { institutionId, contentHash: digest },
     });
-    if (duplicate) return { source: duplicate, chunksCreated: await this.prisma.knowledgeChunk.count({ where: { institutionId, knowledgeSourceId: duplicate.id } }), duplicate: true };
+    if (duplicate) {
+      const source = duplicate.status === 'ACTIVE'
+        ? duplicate
+        : await this.prisma.$transaction(async (tx) => {
+            await tx.knowledgeSource.updateMany({
+              where: { institutionId, title: duplicate.title, status: 'ACTIVE', id: { not: duplicate.id } },
+              data: { status: 'ARCHIVED' },
+            });
+            return tx.knowledgeSource.update({
+              where: { id: duplicate.id },
+              data: { status: 'ACTIVE', updatedAt: new Date() },
+            });
+          });
+      return {
+        source,
+        chunksCreated: await this.prisma.knowledgeChunk.count({ where: { institutionId, knowledgeSourceId: source.id } }),
+        duplicate: true,
+        reactivated: duplicate.status !== 'ACTIVE',
+      };
+    }
 
     const existingVersion = await this.prisma.knowledgeSource.findFirst({
-      where: { institutionId, title, sourceType: input.sourceType, status: 'ACTIVE' },
+      where: { institutionId, title, sourceType: input.sourceType },
       orderBy: { version: 'desc' },
       select: { version: true },
     });
