@@ -1,118 +1,144 @@
-# Development Plan
+# Development Plan and Delivery Record
 
-## Milestone 1 — Foundation (current)
+**Status date:** 11 December 2026
 
-- npm workspaces monorepo.
-- Next.js dark dashboard shell.
-- NestJS API with health endpoint.
-- BullMQ worker runtime scaffold.
-- PostgreSQL and Redis local infrastructure.
+This plan records the delivered prototype state. It is not a statement of production readiness. Every milestone below has implementation in the repository and a corresponding automated verifier or set of CI checks.
+
+## Milestone summary
+
+| # | Milestone | Delivered outcome | Verification |
+|---:|---|---|---|
+| 1 | Foundation | npm workspaces; Next.js web app; NestJS API; BullMQ worker; PostgreSQL/Redis local infrastructure; shared contracts; provider interface | CI install, type-check and build |
+| 2 | University domain | Prisma 7 schema, migrations, tenant-scoped relationships and repeatable Northstar seed | Prisma validate, migrations, seed twice, seed verifier |
+| 3 | Agent execution | One supervised marketing workflow with LangGraph checkpointing, BullMQ dispatch, fixed tools and independent approval | verify:agent-run |
+| 4 | Marketing operations | CRM, consent, segments, campaign drafts, approval, simulated delivery and event metrics | verify:marketing |
+| 5 | Student engagement | Knowledge ingestion, retrieval/citations, student conversations, inquiries and counselor escalation | verify:student-engagement |
+| 6 | Admissions | Application workflow, private documents, advisory extraction, human checklist/review/decision | verify:admissions; verify:storage |
+| 7 | Enrollment and analytics | Offer/deposit tracking, tasks, enrollment confirmation, reminders and funnel metrics | verify:enrollment; verify:enrollment-reminders |
+| 8 | Hardening baseline | Staff sessions, membership selection, role checks, tenant context, request audit metadata and scheduled reminder worker | verify:auth; full CI |
+
+## Milestone detail
+
+### 1. Foundation — implemented
+
+- npm workspaces monorepo with apps/web, apps/api, apps/worker and shared packages.
+- Next.js/React staff application and student chat route.
+- NestJS HTTP API with health and readiness endpoints.
+- BullMQ worker runtime.
+- PostgreSQL and Redis in Docker Compose.
 - Shared contracts and provider-neutral AI interface.
-- PRD, architecture and agent authority documentation.
 
-**Exit criteria:** install succeeds; web and API build/typecheck; worker builds; Docker Compose configuration is valid; README can be followed by a new contributor.
+### 2. University domain and data — implemented
 
-## Milestone 2 — University domain and data
+- Institution, global user, institution membership and role.
+- Academic programme, admission cycle, programme offering and requirement catalog.
+- Prospects, consent records, interactions and campaign domain.
+- Application and application requirement snapshots.
+- Institution IDs and composite relationships for tenant-owned domain data.
+- Versioned migrations and idempotent Northstar demo seed.
 
-- Prisma ORM 7 with PostgreSQL adapter.
-- Institution, user, role, program, admission cycle and prospect models.
-- Consent and interaction records.
-- Application and campaign domain boundaries.
-- Seed data for a fictional institution.
-- Database migrations and repository-level tests.
+### 3. Agent execution engine — implemented with a deliberately narrow capability set
 
-**Exit criteria:** seeded demo institution can be queried through API services; every tenant-owned query is institution-scoped.
+- LangGraph.js graph with PostgreSQL checkpoints.
+- BullMQ job dispatch for start/resume.
+- Mock and OpenAI-compatible AI provider adapters.
+- Fixed registry of two read tools and one approval-gated campaign-draft tool.
+- Persisted run/task/tool-call/approval records.
+- Idempotent run creation and tool-call behavior.
+- Different requester and reviewer required before the campaign draft write resumes.
 
-## Milestone 3 — Agent execution engine
+**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools.
 
-- LangGraph.js planning/execution graph with PostgreSQL checkpointing.
-- Provider-neutral model adapters: deterministic mock and OpenAI-compatible HTTP.
-- Fixed registry of tenant-scoped read tools and one approval-gated campaign-draft tool.
-- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest audit records.
-- BullMQ start/resume dispatch, job retries and stable run/thread identifiers.
-- Independent reviewer attribution, rejection, approval and idempotent tool execution.
-- Integration verification covering plan creation, tool audits, approval pause/resume, draft-only side effects and tenant scope.
+### 4. Marketing operations — implemented; delivery simulated
 
-**Exit criteria:** a sample objective creates a structured plan, performs tenant-scoped reads, pauses before a write, resumes only after an independent authorized staff member approves, creates a draft, and records every tool call. Sending and scheduling tools are not registered.
+- Institution-scoped prospect CRM and dynamic segments.
+- Consent history by channel and purpose.
+- AI-assisted email draft generation.
+- Audience resolution and suppression.
+- Independent campaign approval.
+- Final consent recheck when running simulated delivery.
+- Synthetic event persistence and event-derived campaign metrics.
 
-**Prototype limitation:** API request context currently uses development-only institution/membership headers. Production mode rejects these routes until real authentication and session integration exist.
+**Boundary:** no real email provider, sends, scheduling, ad account or external delivery webhooks.
 
-## Milestone 4 — Marketing operations
+### 5. Student engagement — implemented for a small prototype corpus
 
-- Institution-scoped prospect CRM with programme interests and stage filters.
-- Validated dynamic segments, preview counts and consent-aware recipient snapshots.
-- Provider-neutral AI-assisted campaign email drafts.
-- Append-only marketing consent history (grant, denial and revocation).
-- Independent campaign approval records and decisions.
-- Simulated delivery with a final consent recheck inside a serializable transaction.
-- Idempotent SENT/DELIVERED/engagement events and event-derived campaign metrics.
+- Pasted-text knowledge source ingestion and chunking.
+- Embeddings with provider/model provenance stored with PostgreSQL records.
+- Hybrid cosine and lexical ranking.
+- Student conversation/session tokens and persisted history.
+- Citation validation and unsupported-answer fallback.
+- Inquiry capture with normalization/deduplication.
+- Counselor escalation claim and resolution.
 
-**Exit criteria:** the synthetic Fall 2027 segment resolves three prospects with one marketing-consented recipient and two suppressions; content is generated; requester self-approval is rejected; a separate admin approves; simulated delivery records one delivery and zero external sends; unsubscribe appends a consent revocation; repeated simulation creates no duplicate delivery event; metrics reconcile to stored events.
+**Boundary:** no URL crawling, vector database, large-corpus retrieval infrastructure or distributed chat rate limiter.
 
-**Prototype limitation:** EMAIL is the only supported channel and delivery is simulated. Development membership headers are rejected in production.
+### 6. Admissions operations — implemented with human control
 
-## Milestone 5 — Student engagement
+- Inquiry-to-application creation and requirement snapshots.
+- Application lifecycle validation.
+- Private PDF/plain-text document upload and download.
+- Local filesystem and S3-compatible private storage adapters.
+- Text-layer extraction and advisory extraction metadata.
+- Human checklist verification/waiver, review assignment and completion.
+- Human-attributed admission decisions with rationale and reference.
 
-- Institution-scoped, versioned knowledge sources and text chunking.
-- Provider-neutral embeddings with vector provenance metadata.
-- Hybrid cosine-similarity and lexical retrieval over PostgreSQL JSON vectors.
-- Student chat sessions with hashed bearer tokens, persisted conversation history and per-session throttling.
-- Citation allow-list validation; unsupported questions fall back rather than inventing an answer.
-- Student inquiry capture with normalized-email prospect reuse and same-conversation idempotency.
-- Separate inquiry cases for returning students in new sessions.
-- Counselor escalation queue with atomic claim and role-checked resolution.
+**Boundary:** no OCR, no scanned-document understanding and no autonomous decisions. The real S3 account/bucket is not provisioned by repository CI.
 
-**Exit criteria:** an anonymous student session is persisted without storing its raw token; the Fall 2027 deadline answer includes a valid university source citation; unsupported questions receive no citation; identical knowledge ingestion is deduplicated; repeat inquiry in one conversation reuses its case; a new conversation reuses the CRM prospect but creates a separate case; a counselor can claim and resolve that escalation.
+### 7. Enrollment and analytics — implemented with staff-recorded financial references
 
-**Prototype limitations:** staff access still uses development membership headers; public chat is rate-limited per conversation in process memory; knowledge ingestion accepts pasted text and does not crawl URLs; vectors are stored as JSON and searched in application memory, suitable only for a small prototype corpus.
+- ACCEPTED admission decision creates OFFERED enrollment plus yield tasks.
+- Staff-recorded offer acceptance and external payment reference.
+- Exact configured amount check, task completion/waiver gate and staff confirmation.
+- In-app reminder refresh and acknowledgement/dismissal.
+- Startup reminder refresh and hourly repeatable BullMQ job.
+- Record-derived funnel and explicit campaign conversion analytics.
 
-## Milestone 6 — Admissions operations
+**Boundary:** no payment gateway, invoicing, bank reconciliation or outbound reminder channel.
 
-- Create applications from student inquiries and institution-scoped prospects.
-- Validate open programme offerings and snapshot programme requirements per application.
-- Enforce application lifecycle transitions and prevent duplicate active applications.
-- Upload PDF/text evidence to private local storage with size/type/signature checks, safe names and SHA-256 checksums.
-- Serve authenticated staff downloads only; never expose storage paths or public URLs.
-- Extract a basic text layer from PDFs/text and generate provider-neutral advisory metadata.
-- Persist versioned extraction outputs with confidence and flags; low-confidence and unreadable documents remain NEEDS_REVIEW.
-- Require human-attributed checklist verification or reasoned waiver before READY_FOR_REVIEW.
-- Generate a neutral AI-assisted reviewer briefing from persisted records.
-- Assign reviewer cases, capture human notes, and require a completed review before a human decision.
-- Record immutable decision history with a staff identity, rationale and reference.
+### 8. Authentication, audit and delivery hardening — implemented as a prototype baseline
 
-**Exit criteria:** create an application from a student inquiry; snapshot the three BS-CS requirements; prevent a duplicate active application; keep incomplete evidence in AWAITING_DOCUMENTS; round-trip a private upload and checksum; reject invalid PDF signatures; mark extraction advisory/low-confidence; only human verification/waiver moves an application to READY_FOR_REVIEW; generate a reviewer summary; prevent an unassigned officer from completing the review; require completed review before accepting/rejecting/waitlisting/deferring; update prospect stage only after a human decision.
+- Scrypt password verification and hashed opaque staff session tokens.
+- HttpOnly, SameSite=Strict cookies; Secure in production; 12-hour expiry.
+- Membership selection and server-derived tenant context.
+- Production rejection of development tenant headers.
+- Staff route audit metadata and request IDs.
+- S3-compatible adapter and CI verification.
+- Automated workflow verification integrated into GitHub Actions.
 
-**Prototype limitations:** private local filesystem storage (not S3), PDF text-layer extraction only (no OCR/scanned-document processing), PDF and plain text only, 10 MB upload limit, development-only staff membership headers, and synthetic data only.
+**Remaining production work:** MFA/SSO, password recovery, distributed throttling, formal retention/export controls, external secrets and object-storage policy configuration, operational monitoring, load/penetration testing and production deployment.
 
-## Milestone 7 — Enrollment and analytics
+## Current CI sequence
 
-- Automatically create an OFFERED enrollment and yield tasks after an authorized human ACCEPTED decision.
-- Record applicant offer acceptance with a reference and staff attribution.
-- Configure deposit amount/currency/due date without processing payment or sending an invoice.
-- Record staff-verified deposit amount/reference and enforce an exact amount match.
-- Track offer acceptance, deposit, final transcript and orientation tasks.
-- Require every required task to be COMPLETED or WAIVED with a reason before a staff member confirms ENROLLED.
-- Persist staff-attributed task and final enrollment actions.
-- Derive in-app DUE_SOON, DUE_TODAY and OVERDUE reminders from due dates; allow staff acknowledgement/dismissal.
-- Derive prospect/application/admission/offer/deposit/enrollment funnel metrics from tenant-scoped records.
-- Attribute campaign conversions only from explicit CampaignEvent CONVERTED records.
-- Provide an enrollment manager workspace and dashboards.
+The workflow .github/workflows/ci.yml performs:
 
-**Exit criteria:** accepted admission creates one OFFERED enrollment and three yield tasks; unauthorized staff cannot record acceptance; configured deposit is required before payment recording; wrong payment amount is rejected; payment reference and confirming staff are persisted without EDMO handling funds; reminders are correctly classified and idempotent; acknowledged reminders are not reopened; incomplete required tasks block enrolment; final enrolment updates application and prospect stages together; analytics reconcile to seeded and synthetic records.
+1. npm ci from the committed lockfile.
+2. Prisma validation and client generation.
+3. Apply committed migrations.
+4. Run the seed twice and verify synthetic records.
+5. Build runtime packages.
+6. Verify staff authentication/session revocation.
+7. Verify the private-document S3-compatible adapter against a local test server.
+8. Verify the supervised agent run.
+9. Verify marketing operations.
+10. Verify student engagement.
+11. Verify admissions.
+12. Verify enrollment and analytics.
+13. Verify enrollment reminder worker behavior.
+14. Type-check and build all applications.
 
-**Prototype limitations:** offer acceptance/deposit confirmation are staff-recorded, not student self-service/payment-gateway events; reminders are in-app only and refreshed on demand (no external email/SMS or scheduler); campaign conversion events are attribution inputs, not causal proof.
+## Future work — not part of the delivered prototype
 
-## Milestone 8 — Hardening and delivery
+Prioritize future work only after deciding which production boundary is needed:
 
-- Staff sign-in using scrypt password verification and revocable 12-hour opaque sessions.
-- HttpOnly/SameSite session cookie, Secure in production, and institution membership selection.
-- Server-derived tenant context; production requests cannot choose a tenant with caller-supplied headers.
-- Domain-service role checks remain in place after session authentication.
-- Staff route audit metadata without request bodies or student document/chat content.
-- Request IDs and structured request completion/failure logs.
-- Authentication integration verification alongside existing domain workflow verifiers.
-- Scheduled enrollment reminder refresh through a repeatable worker job (implemented in this milestone).
+- Production tenant onboarding and institutional configuration.
+- Enterprise identity (SSO, MFA, recovery, session lifecycle).
+- Real email/SMS provider and consent-aware webhook reconciliation.
+- SIS/CRM/LMS integrations with explicit data ownership and sync rules.
+- Real payment-provider integration and finance reconciliation.
+- OCR/document processing service with evidence and confidence thresholds.
+- Vector search infrastructure and knowledge-source lifecycle/versioning.
+- Expanded agent specialists with separate, permission-scoped tool registries and human approval policies.
+- Production telemetry, alerting, backups/restore drills, load testing and security assessment.
 
-**Exit criteria:** valid credentials create a hashed session; invalid credentials fail; logout revokes access; inactive memberships are rejected; production tenant headers cannot impersonate a membership; audit records identify actor, tenant, route and response status without sensitive payloads; scheduled reminders are idempotent and do not reopen acknowledged reminders.
-
-**Remaining limitations:** no password reset/MFA/SSO, distributed login throttling, S3 storage, payment provider, student self-service authentication, or production deployment. Local filesystem document storage remains unsuitable for multi-instance production; synthetic demo seed must not be used in production.
+These items are future scope, not features implied by the current prototype milestone completion.
