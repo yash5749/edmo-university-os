@@ -10,7 +10,7 @@ This plan records the delivered prototype state. It is not a statement of produc
 |---:|---|---|---|
 | 1 | Foundation | npm workspaces; Next.js web app; NestJS API; BullMQ worker; PostgreSQL/Redis local infrastructure; shared contracts; provider interface | CI install, type-check and build |
 | 2 | University domain | Prisma 7 schema, migrations, tenant-scoped relationships and repeatable Northstar seed | Prisma validate, migrations, seed twice, seed verifier |
-| 3 | Agent execution | One supervised marketing workflow with LangGraph checkpointing, BullMQ dispatch, fixed tools and independent approval | verify:agent-run |
+| 3 | Agent execution | Supervised research-driven marketing workflow: LLM planning, external market search, internal programme/cycle/CRM tools, bounded observe-and-follow-up, source-backed synthesis, approval-gated campaign + email drafts | verify:agent-run |
 | 4 | Marketing operations | CRM, consent, segments, campaign drafts, approval, simulated delivery and event metrics | verify:marketing |
 | 5 | Student engagement | Knowledge ingestion, retrieval/citations, student conversations, inquiries and counselor escalation | verify:student-engagement |
 | 6 | Admissions | Application workflow, private documents, advisory extraction, human checklist/review/decision | verify:admissions; verify:storage |
@@ -37,17 +37,19 @@ This plan records the delivered prototype state. It is not a statement of produc
 - Institution IDs and composite relationships for tenant-owned domain data.
 - Versioned migrations and idempotent Northstar demo seed.
 
-### 3. Agent execution engine — implemented with a deliberately narrow capability set
+### 3. Agent execution engine — implemented as one supervised research-and-campaign workflow
 
-- LangGraph.js graph with PostgreSQL checkpoints.
-- BullMQ job dispatch for start/resume.
-- Mock and OpenAI-compatible AI provider adapters.
-- Fixed registry of two read tools and one approval-gated campaign-draft tool.
-- Persisted run/task/tool-call/approval records.
-- Idempotent run creation and tool-call behavior.
-- Different requester and reviewer required before the campaign draft write resumes.
+- LangGraph.js graph with PostgreSQL checkpoints and BullMQ start/resume dispatch.
+- OpenAI-compatible provider adapter for live plan generation, research reflection and campaign synthesis; deterministic mock provider remains available to other flows but cannot be used for live agent runs.
+- Tavily external market search with bounded query/result handling and source metadata.
+- Five registered tools: programme read, open admission-cycle read, external market search, aggregate CRM audience analysis and approval-gated campaign + email draft creation.
+- Evidence observation and one bounded follow-up pass of at most two extra searches.
+- Source-backed research findings with exact returned-URL validation.
+- Persisted run/task/tool-call/approval/proposal evidence.
+- Marketing Copilot prompt, execution timeline, cited findings and reviewer controls in the Marketing workspace.
+- Different requester and reviewer required before the campaign and email draft write resumes.
 
-**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools.
+**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools. Live research requires AI-provider and Tavily credentials; CI uses deterministic fixtures.
 
 ### 4. Marketing operations — implemented; delivery simulated
 
@@ -119,7 +121,7 @@ The workflow .github/workflows/ci.yml performs:
 5. Build runtime packages.
 6. Verify staff authentication/session revocation.
 7. Verify the private-document S3-compatible adapter against a local test server.
-8. Verify the supervised agent run.
+8. Verify market research planning, external-search tool execution, bounded follow-up, source-backed synthesis, independent approval and campaign/email draft creation with the supervised agent verifier.
 9. Verify marketing operations.
 10. Verify student engagement.
 11. Verify admissions.
