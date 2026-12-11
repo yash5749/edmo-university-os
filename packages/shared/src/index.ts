@@ -31,8 +31,11 @@ export interface AgentQueueJob {
   };
 }
 
+export type AgentWorkflowType = 'MARKETING_RESEARCH' | 'ADMISSIONS_REVIEW';
+
 export interface CreateAgentRunInput {
   objective: string;
+  workflowType?: AgentWorkflowType;
   autonomyLevel?: 'SUPERVISED';
 }
 
