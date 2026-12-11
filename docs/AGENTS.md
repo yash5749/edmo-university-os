@@ -12,15 +12,17 @@
 | Admissions Operations | Organize application evidence and prepare reviewer briefings | Supervised Admissions Review Copilot selects an active review, reads a sanitized application packet and saves an advisory evidence-completeness briefing only after independent approval; staff perform checklist verification, review and decisions |
 | Enrollment Success | Track yield tasks and surface due/overdue follow-ups | Deterministic enrollment services and BullMQ reminder worker are implemented; not an autonomous agent |
 
-## 2. Autonomy levels
+## 2. Product labels and autonomy levels
 
-The domain vocabulary describes three possible levels:
+“Marketing Research Copilot” and “Admissions Review Copilot” are the names used in the workspaces. **Copilot is a product/interaction label, not the persisted autonomy mode.** Both implemented workflows store `AgentRun.autonomyLevel = SUPERVISED` and require an independent human approval before their one permitted domain write.
 
-- **Copilot:** proposes or drafts; it does not mutate business state.
-- **Supervised:** prepares an operation and pauses for a named human approval.
-- **Bounded:** may execute explicitly low-risk operations within a defined policy and tenant boundary.
+The domain vocabulary still describes three possible autonomy modes:
 
-The current LangGraph implementation accepts only SUPERVISED autonomy. The conceptual levels above are not evidence that Copilot or Bounded autonomous workflows have been implemented.
+- **COPILOT:** proposes or drafts without changing business state. This mode is not currently accepted by the agent-run API.
+- **SUPERVISED:** prepares a proposed operation, persists an approval request, pauses, and resumes only after an independent authorized reviewer approves or rejects it. This is the only mode currently accepted by the API.
+- **BOUNDED:** may execute explicitly low-risk operations within a defined policy and tenant boundary. This mode is not implemented for agent runs.
+
+The DTO and service both reject autonomy levels other than `SUPERVISED`. Do not infer an autonomy mode from the word “Copilot” in a feature name.
 
 ## 3. Current agent authority
 
