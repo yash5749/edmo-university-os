@@ -26,7 +26,7 @@ The API and worker are co-located only to keep the first preview on free compute
 4. Render will request values for the Blueprint variables marked `sync: false` during initial Blueprint creation. Configure the provider and object-storage credentials listed below. Render does not prompt again for newly added `sync: false` variables on later Blueprint syncs; add those manually in the service settings. Do not paste secrets into GitHub, this document, issue comments or application logs.
 5. Apply the Blueprint and wait for both web services to report Live/Healthy. The core service deploy runs migrations and verifies the synthetic seed before starting the API and worker.
 
-The default web URL is expected to be `https://edmo-web.onrender.com`. The core service's `WEB_ORIGIN` is derived from the web service's `RENDER_EXTERNAL_HOSTNAME`; if you attach a custom web domain, update `WEB_ORIGIN` manually to that exact HTTPS origin. If you rename the core service, sync the Blueprint so `API_PUBLIC_HOST` refreshes. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
+The default web URL is expected to be `https://edmo-web.onrender.com`; the Blueprint sets this as the core service's `WEB_ORIGIN`. If Render assigns a different web hostname or you attach a custom web domain, update `WEB_ORIGIN` on `edmo-core` manually to that exact HTTPS origin. The `API_PUBLIC_HOST` reference refreshes on Blueprint sync if you rename/recreate the core service. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
 
 ## 3. Required environment values
 
