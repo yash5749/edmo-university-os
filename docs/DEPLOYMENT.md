@@ -23,8 +23,9 @@ The API and worker are co-located only to keep the first preview on free compute
 1. Push this branch or merge the deployment PR into `main`.
 2. In the Render Dashboard, choose **New → Blueprint** and connect `yash5749/edmo-university-os`.
 3. Select the branch containing `render.yaml` (use `main` after the PR is merged) and review the resources before applying.
-4. Render will request values for the Blueprint variables marked `sync: false` during initial Blueprint creation. Configure the provider and object-storage credentials listed below. Render does not prompt again for newly added `sync: false` variables on later Blueprint syncs; add those manually in the service settings. Do not paste secrets into GitHub, this document, issue comments or application logs.
-5. Apply the Blueprint and wait for both web services to report Live/Healthy. The core service deploy runs migrations and verifies the synthetic seed before starting the API and worker.
+4. Apply the Blueprint without entering AI/Tavily/S3 credentials. It starts in `AI_PROVIDER=mock`, which keeps the web/API/worker usable for route and authentication checks; both live agent workflows deliberately refuse to run with the mock provider.
+5. Wait for both web services to report Live/Healthy. The core service applies migrations, verifies the required Northstar baseline and seeds only if that baseline is missing before starting the API and worker.
+6. After the services are Live, add the AI/Tavily/S3 secrets in the `edmo-core` Environment settings. Render then restarts the service with the new settings. Do not paste secrets into GitHub, this document, issue comments or application logs.
 
 The default web URL is expected to be `https://edmo-web.onrender.com`; the Blueprint sets this as the core service's `WEB_ORIGIN`. If Render assigns a different web hostname or you attach a custom web domain, update `WEB_ORIGIN` on `edmo-core` manually to that exact HTTPS origin. The `API_PUBLIC_HOST` reference refreshes on Blueprint sync if you rename/recreate the core service. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
 
@@ -43,22 +44,22 @@ The Blueprint generates `DEMO_STAFF_PASSWORD` and sets `EDMO_DEMO_MODE=true`. Th
 
 Retrieve the generated password from the Render environment settings and use it only with these fictional demo accounts. The shared password is a convenience for a private prototype walkthrough, not an acceptable real-institution credential policy. Never enable `EDMO_DEMO_MODE` or this shared-password seed behavior for real student data.
 
-Configure these variables on `edmo-core`:
+Configure these variables on `edmo-core` only when you are ready to run live agents or test document storage. The initial Blueprint intentionally uses mock mode and does not prompt for optional external secrets:
 
 | Variable | Needed for | Notes |
 |---|---|---|
-| `AI_PROVIDER` | Both agents | Set to `openai-compatible` in the Blueprint |
+| `AI_PROVIDER` | Both agents | Change from the initial `mock` setting to `openai-compatible` after adding the key and model |
 | `AI_API_KEY` | Both agents | Required; provider credential |
 | `AI_MODEL` | Both agents | Required; choose a model that supports the adapter's chat completions and JSON response mode |
 | `AI_BASE_URL` | Non-default provider endpoint | Optional for the default OpenAI endpoint |
 | `TAVILY_API_KEY` | Marketing agent | Required for external market research; not needed by Admissions |
-| `S3_ENDPOINT` | Private document uploads | Required for the preview's S3-compatible document adapter |
+| `S3_ENDPOINT` | Private document uploads | Required for non-AWS S3-compatible storage; optional for AWS S3's regional endpoint |
 | `S3_REGION` | Private document uploads | Use the region required by your S3-compatible provider |
 | `S3_BUCKET` | Private document uploads | A private bucket; do not enable public access |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Private document uploads | Restricted credentials for this bucket only |
 | `S3_SESSION_TOKEN` | Temporary credentials only | Optional |
 
-The API defaults to S3 in production and rejects local filesystem storage. Without working S3-compatible credentials, the application can start but document upload/download acceptance tests will fail. Configure HTTPS object storage, block public bucket access, and apply suitable encryption and lifecycle settings at the storage provider.
+The API defaults to S3 in production and rejects local filesystem storage. Without working S3-compatible credentials, the application can start but document upload/download acceptance tests will fail. Configure HTTPS object storage, block public bucket access, and apply suitable encryption and lifecycle settings at the storage provider. After changing any of these environment variables, wait for the `edmo-core` restart to finish before running the corresponding test.
 
 The application does not send emails, schedule campaigns, process payments or make admissions decisions. Marketing delivery remains simulated.
 
