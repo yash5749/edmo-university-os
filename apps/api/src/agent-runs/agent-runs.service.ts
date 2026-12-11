@@ -11,6 +11,7 @@ import { Queue } from 'bullmq';
 import {
   AGENT_RUN_QUEUE_NAME,
   type AgentQueueJob,
+  type AgentWorkflowType,
   type CreateAgentRunInput,
   type ReviewAgentApprovalInput,
 } from '@edmo/shared';
@@ -64,8 +65,16 @@ export class AgentRunsService implements OnModuleDestroy {
     input: CreateAgentRunInput,
   ) {
     const requester = await this.getMembership(institutionId, membershipId);
-    if (!['INSTITUTION_ADMIN', 'MARKETING_MANAGER'].includes(requester.role)) {
-      throw new ForbiddenException('Only institution admins and marketing managers may start marketing agent runs.');
+    const workflowType: AgentWorkflowType = input.workflowType ?? 'MARKETING_RESEARCH';
+    const allowedRequesterRoles = workflowType === 'ADMISSIONS_REVIEW'
+      ? ['INSTITUTION_ADMIN', 'ADMISSIONS_OFFICER', 'ADMISSIONS_REVIEWER']
+      : ['INSTITUTION_ADMIN', 'MARKETING_MANAGER'];
+    if (!allowedRequesterRoles.includes(requester.role)) {
+      throw new ForbiddenException(
+        workflowType === 'ADMISSIONS_REVIEW'
+          ? 'Only institution admins, admissions officers and admissions reviewers may start admissions agent runs.'
+          : 'Only institution admins and marketing managers may start marketing agent runs.',
+      );
     }
     if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 180) {
       throw new BadRequestException('Idempotency-Key must contain 8 to 180 characters.');
@@ -78,7 +87,11 @@ export class AgentRunsService implements OnModuleDestroy {
       where: { institutionId_idempotencyKey: { institutionId, idempotencyKey } },
     });
     if (existing) {
-      if (existing.objective !== input.objective.trim() || existing.requestedByMembershipId !== membershipId) {
+      if (
+        existing.objective !== input.objective.trim() ||
+        existing.requestedByMembershipId !== membershipId ||
+        existing.workflowType !== workflowType
+      ) {
         throw new ConflictException('Idempotency-Key was already used for a different objective or requester.');
       }
       if (existing.status === 'QUEUED') await this.enqueueStart(existing.id, institutionId);
@@ -91,6 +104,7 @@ export class AgentRunsService implements OnModuleDestroy {
         requestedByMembershipId: membershipId,
         idempotencyKey,
         objective: input.objective.trim(),
+        workflowType,
         autonomyLevel: 'SUPERVISED',
         status: 'QUEUED',
       },
@@ -145,14 +159,21 @@ export class AgentRunsService implements OnModuleDestroy {
     input: ReviewAgentApprovalInput,
   ) {
     const reviewer = await this.getMembership(institutionId, membershipId);
-    if (!['INSTITUTION_ADMIN', 'MARKETING_MANAGER'].includes(reviewer.role)) {
-      throw new ForbiddenException('Only an institution administrator or marketing manager may review a proposal.');
-    }
     const [run, approval] = await Promise.all([
       this.prisma.agentRun.findFirst({ where: { id: runId, institutionId } }),
       this.prisma.agentApprovalRequest.findFirst({ where: { agentRunId: runId, institutionId } }),
     ]);
     if (!run || !approval) throw new NotFoundException('Agent approval request not found.');
+    const allowedReviewerRoles = run.workflowType === 'ADMISSIONS_REVIEW'
+      ? ['INSTITUTION_ADMIN', 'ADMISSIONS_OFFICER', 'ADMISSIONS_REVIEWER']
+      : ['INSTITUTION_ADMIN', 'MARKETING_MANAGER'];
+    if (!allowedReviewerRoles.includes(reviewer.role)) {
+      throw new ForbiddenException(
+        run.workflowType === 'ADMISSIONS_REVIEW'
+          ? 'Only an institution administrator, admissions officer or admissions reviewer may review this proposal.'
+          : 'Only an institution administrator or marketing manager may review this proposal.',
+      );
+    }
     if (run.status !== 'WAITING_FOR_APPROVAL' || approval.status !== 'PENDING') {
       throw new ConflictException('This agent run is no longer awaiting approval.');
     }
