@@ -36,7 +36,8 @@
     "verify:admissions": "npm --workspace @edmo/api run verify:admissions",
     "verify:enrollment": "npm --workspace @edmo/api run verify:enrollment",
     "verify:auth": "npm --workspace @edmo/api run verify:auth",
-    "verify:storage": "npm --workspace @edmo/api run verify:storage"
+    "verify:storage": "npm --workspace @edmo/api run verify:storage",
+    "verify:redis-config": "npm run verify:redis-config --workspace @edmo/worker"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
