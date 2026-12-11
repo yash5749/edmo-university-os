@@ -40,7 +40,6 @@ services:
     buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build:runtime-packages && npm run build --workspace @edmo/api && npm run build --workspace @edmo/worker
     startCommand: node scripts/start-api-worker.mjs
     healthCheckPath: /api/health/ready
-    renderSubdomainPolicy: disabled
     envVars:
       - key: NODE_ENV
         value: production
