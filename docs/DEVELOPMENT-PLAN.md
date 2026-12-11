@@ -104,8 +104,15 @@
 
 ## Milestone 8 — Hardening and delivery
 
-- End-to-end workflow tests.
-- Security, authorization and audit review.
-- Error handling and observability.
-- Demo dataset and walkthrough.
-- Deployment documentation.
+- Staff sign-in using scrypt password verification and revocable 12-hour opaque sessions.
+- HttpOnly/SameSite session cookie, Secure in production, and institution membership selection.
+- Server-derived tenant context; production requests cannot choose a tenant with caller-supplied headers.
+- Domain-service role checks remain in place after session authentication.
+- Staff route audit metadata without request bodies or student document/chat content.
+- Request IDs and structured request completion/failure logs.
+- Authentication integration verification alongside existing domain workflow verifiers.
+- Scheduled enrollment reminder refresh through a repeatable worker job (implemented in this milestone).
+
+**Exit criteria:** valid credentials create a hashed session; invalid credentials fail; logout revokes access; inactive memberships are rejected; production tenant headers cannot impersonate a membership; audit records identify actor, tenant, route and response status without sensitive payloads; scheduled reminders are idempotent and do not reopen acknowledged reminders.
+
+**Remaining limitations:** no password reset/MFA/SSO, distributed login throttling, S3 storage, payment provider, student self-service authentication, or production deployment. Local filesystem document storage remains unsuitable for multi-instance production; synthetic demo seed must not be used in production.

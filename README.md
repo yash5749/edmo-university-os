@@ -170,3 +170,20 @@ npm run verify:admissions
 - Analytics are derived from institution-scoped prospect/application/enrollment records and explicit campaign `CONVERTED` events. They do not claim campaign causality.
 
 Run `npm run verify:enrollment` after migrations and seed.
+
+## Staff API authentication
+
+After starting PostgreSQL and running migrations and the seed, the fictional Northstar demo accounts use the local-only password in `DEMO_STAFF_PASSWORD` (default: `NorthstarDemo!2027`). Sign in:
+
+```bash
+curl -i -c cookies.txt -X POST http://localhost:4000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@northstar.example","password":"NorthstarDemo!2027"}'
+
+curl -b cookies.txt http://localhost:4000/api/auth/session
+curl -b cookies.txt -X POST http://localhost:4000/api/auth/logout
+```
+
+Select a membership with `POST /api/auth/membership` and body `{"membershipId":"..." }` when the account belongs to multiple institutions. The selected membership determines tenant scope. The session cookie is HttpOnly; browser JavaScript must not read or persist its token. Local development may still use the development context endpoints and tenant headers. Those headers are rejected in production.
+
+Staff request IDs are returned in `X-Request-Id`; authenticated staff route access metadata is persisted in `audit_logs`. The demo credentials are synthetic local/test data only.

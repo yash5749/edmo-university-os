@@ -29,6 +29,21 @@ This repository is a prototype scaffold. It is not approved for production stude
 - Treat model output and retrieved documents as untrusted input.
 - Require human authorization for consequential actions.
 
+## Staff authentication and audit baseline
+
+- Staff sign-in verifies a per-user scrypt password hash; plaintext passwords are never stored.
+- Login issues a random 256-bit opaque session token. Only its SHA-256 digest is persisted in PostgreSQL.
+- The token is held in an HttpOnly, SameSite=Strict cookie scoped to /api; production cookies use Secure and sessions expire after 12 hours.
+- Staff users select one of their active institution memberships. The API derives institution and membership context from the session, not from client-supplied tenant headers.
+- Development tenant headers remain available only outside production. Production staff routes reject them.
+- Staff route access and responses are written to audit_logs with actor, tenant, route, request ID and status metadata; request bodies and document/chat content are excluded.
+- Mutating cookie-authenticated requests validate Origin against WEB_ORIGIN when an Origin header is supplied.
+- Logout revokes the server-side session; inactive memberships and suspended institutions are rejected on every authenticated request.
+
+## Remaining production controls
+
+This is a prototype authentication baseline, not a complete enterprise identity service. Password reset, MFA, SSO/SAML/OIDC, distributed login throttling/account lockout, forced password rotation, session refresh, formal audit retention/export controls and independent penetration testing are not implemented. The shared demo password is for local/test data only. Do not run the synthetic seed in a production environment or use real student records before institutional security review.
+
 ## Compliance note
 
 FERPA, CAN-SPAM, TCPA and other obligations depend on the institution, data, communication channel and operational arrangement. This prototype does not establish legal compliance. Any real deployment requires review by the institution's privacy, security and legal teams, appropriate contracts, and production controls.

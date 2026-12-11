@@ -129,6 +129,7 @@ export class MarketingService {
   }
 
   async getDemoContext() {
+    if (process.env.NODE_ENV === 'production') throw new NotFoundException('Marketing demo context is disabled in production.');
     if (process.env.NODE_ENV === 'production') {
       throw new NotFoundException('Demo context is available only in local development.');
     }

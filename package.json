@@ -34,7 +34,8 @@
     "verify:marketing": "npm --workspace @edmo/api run verify:marketing",
     "verify:student-engagement": "npm --workspace @edmo/api run verify:student-engagement",
     "verify:admissions": "npm --workspace @edmo/api run verify:admissions",
-    "verify:enrollment": "npm --workspace @edmo/api run verify:enrollment"
+    "verify:enrollment": "npm --workspace @edmo/api run verify:enrollment",
+    "verify:auth": "npm --workspace @edmo/api run verify:auth"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

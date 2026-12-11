@@ -21,11 +21,17 @@ if (!connectionString) throw new Error('DATABASE_URL is required to seed Northst
 const prisma = new PrismaClient({ adapter: createPrismaAdapter(connectionString) });
 
 async function main(): Promise<void> {
-  const demoPassword = process.env.NODE_ENV === 'production' ? process.env.DEMO_STAFF_PASSWORD : (process.env.DEMO_STAFF_PASSWORD ?? 'NorthstarDemo!2027');
-  const demoPasswordHash = demoPassword ? (() => {
-    if (demoPassword.length < 12) throw new Error('DEMO_STAFF_PASSWORD must contain at least 12 characters.');
-    const salt = randomBytes(16).toString('hex');
-    return 'scrypt await prisma.institution.upsert({
+  const demoPassword = process.env.NODE_ENV === 'production'
+    ? null
+    : (process.env.DEMO_STAFF_PASSWORD ?? 'NorthstarDemo!2027');
+  const demoPasswordHash = demoPassword
+    ? (() => {
+        if (demoPassword.length < 12) throw new Error('DEMO_STAFF_PASSWORD must contain at least 12 characters.');
+        const salt = randomBytes(16).toString('hex');
+        return 'scrypt$' + salt + '$' + scryptSync(demoPassword, salt, 64).toString('hex');
+      })()
+    : null;
+  const institution = await prisma.institution.upsert({
     where: { slug: 'northstar-university' },
     update: { name: 'Northstar University', status: 'ACTIVE' },
     create: { slug: 'northstar-university', name: 'Northstar University', countryCode: 'US', timezone: 'America/Chicago', baseCurrency: 'USD' },
@@ -44,8 +50,8 @@ async function main(): Promise<void> {
     const emailNormalized = person.email.toLowerCase();
     const user = await prisma.user.upsert({
       where: { emailNormalized },
-      update: { displayName: person.displayName, ...(demoPasswordHash ? { passwordHash: demoPasswordHash } : {}) },
-      create: { email: person.email, emailNormalized, displayName: person.displayName, ...(demoPasswordHash ? { passwordHash: demoPasswordHash } : {}) },
+      update: { displayName: person.displayName, passwordHash: demoPasswordHash },
+      create: { email: person.email, emailNormalized, displayName: person.displayName, passwordHash: demoPasswordHash },
     });
     memberships.push(await prisma.institutionMembership.upsert({
       where: { institutionId_userId: { institutionId: institution.id, userId: user.id } },
