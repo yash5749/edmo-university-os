@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './edmo-polish.css';
 import { MotionShell } from '@/components/motion-shell';
 
 export const metadata: Metadata = {
