@@ -104,6 +104,7 @@ type AgentRun = {
   requestedByMembershipId: string;
   requestedBy?: { user?: { displayName?: string } };
   status: string;
+  createdAt?: string;
   errorMessage?: string | null;
   tasks?: AgentRunTask[];
   approvals?: Array<{ id: string; status: string; actionSummary: string }>;
