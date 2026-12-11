@@ -31,11 +31,6 @@ services:
         fromService:
           name: edmo-core
           type: web
-          envVarKey: PUBLIC_HOSTNAME
-      - key: PUBLIC_HOSTNAME
-        fromService:
-          name: edmo-web
-          type: web
           envVarKey: RENDER_EXTERNAL_HOSTNAME
 
   - type: web
@@ -58,11 +53,6 @@ services:
       - key: WEB_ORIGIN
         fromService:
           name: edmo-web
-          type: web
-          envVarKey: PUBLIC_HOSTNAME
-      - key: PUBLIC_HOSTNAME
-        fromService:
-          name: edmo-core
           type: web
           envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: EDMO_DEMO_MODE
