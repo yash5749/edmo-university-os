@@ -62,24 +62,33 @@ The demo institution, Northstar University, is fictional. Its Fall 2027 intake, 
 ### 3.3 Supervised agent execution
 
 **Implemented**
-- One end-to-end supervised marketing planning path.
-- Structured plan output validated against a fixed schema and fixed tool registry.
-- Two institution-scoped read tools: list programmes and list open admission cycles.
-- One approval-gated write tool: create a marketing campaign in DRAFT.
-- AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest persistence.
-- BullMQ start/resume transport and retry handling.
-- LangGraph state transitions, approval interrupt/resume and PostgreSQL checkpoints.
-- Independent reviewer check: the requester cannot approve their own write.
-- Idempotency key on run creation and idempotent tool-call records.
+- One end-to-end supervised marketing research and campaign-planning workflow.
+- Provider-neutral LLM boundary; live runs require the OpenAI-compatible provider and are rejected in deterministic mock mode.
+- Structured research plan selecting an institution-owned academic programme and existing audience segment.
+- Two to four initial external higher-education market search queries through the Tavily Search API.
+- Institution-scoped read tools for programmes and open admission cycles.
+- Aggregate CRM audience analysis including lifecycle/source/country/programme-interest breakdowns and latest email-marketing consent eligibility; no prospect contact details are sent to the model.
+- Research observation/reflection step; model may request up to two bounded follow-up searches when evidence coverage is insufficient.
+- Strategy synthesis with source-backed findings, validated citations, campaign metadata and a generated email subject/body.
+- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records, BullMQ start/resume jobs and LangGraph PostgreSQL checkpoints.
+- Independent reviewer rule: the requester cannot approve their own campaign proposal.
+- Atomic approval-gated write that creates the campaign and primary email message as DRAFT.
+
+**Required configuration**
+- AI_PROVIDER=openai-compatible, AI_API_KEY (or OPENAI_API_KEY), AI_MODEL, and optional AI_BASE_URL.
+- TAVILY_API_KEY for external market search.
+- The default .env.example remains AI_PROVIDER=mock; live agent runs fail clearly until real provider credentials are configured. The CI verifier uses deterministic fixtures and does not claim live research.
 
 **Simulated / constrained**
-- A model provider can plan the workflow, but the only write permitted by this milestone is a campaign draft. It cannot send or schedule a message.
+- Search sources and generated analysis are research inputs for staff; the prototype does not independently verify source claims or institutional policy.
+- Campaign and email records are draft-only. No email is scheduled or delivered.
+- Research reflection permits one bounded follow-up pass with at most two extra queries.
 
 **Not delivered**
-- A general-purpose planner for every university department.
-- Five separately deployed autonomous agents matching the conceptual responsibility matrix.
-- Arbitrary tool generation, SQL, unrestricted browser/network access, autonomous campaign sending, admissions decisions, financial actions or payment tools.
-- A dedicated full agent-run operations console. The tested run/approval surface is an API workflow; the dashboard's workforce information is illustrative.
+- A general-purpose multi-agent workforce for every university department.
+- Separate deployed agents for the five conceptual domains.
+- Arbitrary tools, unrestricted browser/URL access, SQL, shell, campaign sending, scheduling, ad spend, payment tools or admissions-decision tools.
+- Live campaign analytics or external provider delivery confirmation.
 
 ### 3.4 Marketing operations
 
