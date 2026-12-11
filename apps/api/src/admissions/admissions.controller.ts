@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, Param, Post, Query, UploadedFile,
+  Body, Controller, Get, Header, Headers, Param, Post, UploadedFile,
   UseInterceptors, BadRequestException, StreamableFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -72,7 +72,9 @@ export class AdmissionsController {
   ) { return this.service.submitApplication(institutionId, membershipId, applicationId); }
 
   @Post('staff/applications/:applicationId/documents')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor('file', {
+    limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 5, parts: 6 },
+  }))
   upload(
     @Headers('x-institution-id') institutionId: string,
     @Headers('x-membership-id') membershipId: string,
@@ -85,6 +87,9 @@ export class AdmissionsController {
   }
 
   @Get('staff/documents/:documentId/download')
+  @Header('Cache-Control', 'private, no-store, max-age=0')
+  @Header('Pragma', 'no-cache')
+  @Header('X-Content-Type-Options', 'nosniff')
   async download(
     @Headers('x-institution-id') institutionId: string,
     @Headers('x-membership-id') membershipId: string,

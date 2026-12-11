@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -549,11 +550,16 @@ export class AdmissionsService {
     await this.getStaff(institutionId, membershipId);
     const document = await this.prisma.applicationDocument.findFirst({
       where: { institutionId, id: documentId },
-      select: { storageKey: true, originalFileName: true, contentType: true, sizeBytes: true },
+      select: { storageKey: true, originalFileName: true, contentType: true, sizeBytes: true, checksumSha256: true },
     });
     if (!document) throw new NotFoundException('Application document not found.');
+    const buffer = await this.storage.read(document.storageKey);
+    const checksum = createHash('sha256').update(buffer).digest('hex');
+    if (buffer.length !== Number(document.sizeBytes) || (document.checksumSha256 && checksum !== document.checksumSha256)) {
+      throw new InternalServerErrorException('Private document integrity check failed. Do not use this file for review.');
+    }
     return {
-      buffer: await this.storage.read(document.storageKey),
+      buffer,
       fileName: safeFileName(document.originalFileName),
       contentType: document.contentType,
       sizeBytes: document.sizeBytes.toString(),
