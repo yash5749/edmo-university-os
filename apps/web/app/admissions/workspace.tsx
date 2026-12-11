@@ -470,6 +470,29 @@ export default function AdmissionsWorkspace() {
   const requiredUnverified = detail?.checklistItems.filter((item) =>
     item.isRequired && !['VERIFIED', 'WAIVED'].includes(item.status),
   ).length ?? 0;
+  const sectionMeta = {
+    overview: {
+      eyebrow: 'WORKSPACE OVERVIEW',
+      title: 'Admissions overview',
+      description: 'Track application progress, outstanding evidence and the next steps for your admissions team.',
+    },
+    applications: {
+      eyebrow: 'APPLICATION MANAGEMENT',
+      title: 'Application register',
+      description: 'Inspect application records, verify requirements and manage secure student documents.',
+    },
+    inquiries: {
+      eyebrow: 'STUDENT ENQUIRIES',
+      title: 'Student inquiries',
+      description: 'Review prospective student questions and convert suitable inquiries into applications.',
+    },
+    copilot: {
+      eyebrow: 'ADMISSIONS INTELLIGENCE',
+      title: 'AI Admissions Copilot',
+      description: 'Prepare evidence-completeness briefings for staff review. Final admissions decisions remain human-controlled.',
+    },
+  } as const;
+  const activeSection = sectionMeta[tab];
 
   return (
     <main className="ad-shell">
@@ -499,25 +522,21 @@ export default function AdmissionsWorkspace() {
         </header>
         <div className="ad-content">
           <div className="ad-title-row">
-            <div><div className="ad-kicker">NORTHSTAR UNIVERSITY / ADMISSIONS</div><h1>Admissions operations</h1><p>Move student inquiries into applications, verify documents and record human decisions.</p></div>
+            <div><div className="ad-kicker">NORTHSTAR UNIVERSITY / {activeSection.eyebrow}</div><h1>{activeSection.title}</h1><p>{activeSection.description}</p></div>
             <button className="ad-link-button" type="button" onClick={() => setTab('copilot')}>Open AI Admissions Copilot</button>
           </div>
           {error ? <div className="ad-alert error" role="alert">{error}</div> : null}
           {notice ? <div className="ad-alert success" role="status">{notice}</div> : null}
 
-          <div className="ad-stat-grid">
-            <article><small>Total applications</small><strong>{dashboard?.applications ?? '—'}</strong></article>
-            <article><small>Awaiting documents</small><strong>{dashboard?.awaitingDocuments ?? '—'}</strong></article>
-            <article><small>Ready for review</small><strong>{dashboard?.readyForReview ?? '—'}</strong></article>
-            <article><small>Under review</small><strong>{dashboard?.underReview ?? '—'}</strong></article>
-            <article><small>Decision pending</small><strong>{dashboard?.decisionPending ?? '—'}</strong></article>
-          </div>
-
-          <nav className="ad-tabs">
-            {([['overview','Overview'],['applications','Applications'],['inquiries','Inquiries'],['copilot','AI Copilot']] as const).map(([key,label]) => (
-              <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>{label}</button>
-            ))}
-          </nav>
+          {tab === 'overview' ? (
+            <div className="ad-stat-grid">
+              <article><small>Total applications</small><strong>{dashboard?.applications ?? '—'}</strong></article>
+              <article><small>Awaiting documents</small><strong>{dashboard?.awaitingDocuments ?? '—'}</strong></article>
+              <article><small>Ready for review</small><strong>{dashboard?.readyForReview ?? '—'}</strong></article>
+              <article><small>Under review</small><strong>{dashboard?.underReview ?? '—'}</strong></article>
+              <article><small>Decision pending</small><strong>{dashboard?.decisionPending ?? '—'}</strong></article>
+            </div>
+          ) : null}
 
           {tab === 'overview' ? (
             <div className="ad-grid">
@@ -657,8 +676,8 @@ export default function AdmissionsWorkspace() {
             </div>
           ) : null}
           {tab === 'copilot' ? (
-            <div className="ad-grid">
-              <section className="ad-panel ad-span-2">
+            <div className="ad-grid ad-copilot-layout">
+              <section className="ad-panel ad-span-2 ad-copilot-panel">
                 <div className="ad-panel-head">
                   <div>
                     <h2>AI Admissions Copilot</h2>
@@ -667,25 +686,28 @@ export default function AdmissionsWorkspace() {
                   <span className="ad-chip">SUPERVISED AGENT</span>
                 </div>
                 <form className="ad-create-form" onSubmit={startAdmissionsAgent}>
-                  <label>
-                    Admissions objective
+                  <label className="ad-agent-objective">
+                    <span>Admissions objective</span>
                     <textarea
                       required
                       minLength={20}
-                      rows={4}
+                      rows={5}
                       value={agentPrompt}
                       onChange={(event) => setAgentPrompt(event.target.value)}
                       placeholder="Example: Prepare an evidence-completeness briefing for application NSU-2027-0001. Identify missing checklist requirements and any documents needing manual inspection. Do not make an admission decision."
                     />
                   </label>
-                  <button disabled={!canStartAgent || !!busyKey || !agentPrompt.trim()}>
-                    {busyKey === 'admissions-agent-start' ? 'Starting copilot…' : 'Run admissions copilot'}
-                  </button>
-                  <small className="ad-muted">Live runs require AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY is not needed for admissions. The model sees workflow metadata only—not applicant contact details, file names, document bytes or extracted personal values.</small>
+                  <div className="ad-agent-form-actions">
+                    <button disabled={!canStartAgent || !!busyKey || !agentPrompt.trim()}>
+                      {busyKey === 'admissions-agent-start' ? 'Starting copilot…' : 'Run admissions copilot'}
+                    </button>
+                    <small className="ad-muted">Live runs require an OpenAI-compatible provider (AI_PROVIDER, AI_API_KEY and AI_MODEL). Admissions does not require Tavily. The model receives workflow metadata only—not applicant contact details, filenames, document bytes or extracted personal values.</small>
+                  </div>
                 </form>
               </section>
 
-              <section className="ad-panel ad-span-2">
+              <div className="ad-agent-layout">
+              <section className="ad-panel ad-agent-runs-panel">
                 <div className="ad-panel-head">
                   <div><h2>Recent admissions agent runs</h2><p>Reopen saved briefings and pending approvals.</p></div>
                   <span className="ad-chip">{agentRuns.length} RUNS</span>
@@ -707,7 +729,7 @@ export default function AdmissionsWorkspace() {
               </section>
 
               {activeAgentRun ? (
-                <section className="ad-panel ad-span-2">
+                <section className="ad-panel ad-agent-execution-panel">
                   <div className="ad-panel-head">
                     <div><h2>Agent execution</h2><p>{activeAgentRun.objective}</p></div>
                     <span className={'ad-status ' + activeAgentRun.status.toLowerCase()}>{titleCase(activeAgentRun.status)}</span>
@@ -771,7 +793,14 @@ export default function AdmissionsWorkspace() {
                     </div>
                   ) : null}
                 </section>
-              ) : null}
+              ) : (
+                <section className="ad-panel ad-agent-placeholder">
+                  <span className="ad-agent-placeholder-icon">✦</span>
+                  <strong>Select an admissions run</strong>
+                  <p>Choose a saved session to inspect its evidence checks, reviewer briefing and approval state.</p>
+                </section>
+              )}
+              </div>
             </div>
           ) : null}
 
