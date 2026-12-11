@@ -155,24 +155,28 @@ The final consent check is performed during the simulated-delivery operation. Th
 
 ~~~mermaid
 flowchart TD
-  A["Student opens the chat"] --> B["Chat requests a new conversation"]
-  B --> C["API creates conversation in PostgreSQL"]
-  C --> D["Store hash of the student session token"]
-  D --> E["Return conversation ID and session token"]
-  E --> F["Student submits a question"]
-  F --> G["API validates the conversation session token"]
-  G --> H["Load institution scoped knowledge chunks"]
-  H --> I["AI provider creates an answer candidate"]
-  I --> J["Validate answer citations against retrieved chunks"]
-  J --> K["Persist student and assistant messages"]
-  K --> L["Return answer with validated citations"]
-  L --> M{"Does the student request staff follow up"}
-  M -->|No| N["Continue the conversation"]
-  M -->|Yes| O["Student submits counselor inquiry"]
-  O --> P["Normalize email and check for duplicate inquiry"]
-  P --> Q["Reuse or create the linked prospect"]
-  Q --> R["Persist inquiry and escalation"]
-  R --> S["Return inquiry confirmation"]
+  A["Student opens chat"] --> B["API starts a conversation"]
+  B --> C["Persist conversation and token hash"]
+  C --> D["Return conversation ID and session token"]
+  D --> E["Student sends a question"]
+  E --> F["Validate conversation session token"]
+  F --> G["Load institution scoped knowledge chunks"]
+  G --> H["AI provider prepares an answer"]
+  H --> I["Validate citations against retrieved chunks"]
+  I --> J["Persist student and assistant messages"]
+  J --> K["Return answer and citations"]
+  K --> L{"Counselor follow up requested"}
+  L -->|No| M["Continue chat"]
+  L -->|Yes| N["Student submits inquiry details"]
+  N --> O["Validate inquiry and normalize email"]
+  O --> P{"Inquiry already exists in this conversation"}
+  P -->|Yes| Q["Reuse existing inquiry and escalation"]
+  P -->|No| R["Find or create prospect by normalized email"]
+  R --> S["Create inquiry linked to prospect"]
+  S --> T["Create counselor escalation and interaction"]
+  Q --> U["Mark conversation as escalated"]
+  T --> U
+  U --> V["Return inquiry confirmation"]
 ~~~
 
 Knowledge ingestion currently accepts pasted text, chunks it and stores provider/model-tagged embeddings. Retrieval uses a hybrid lexical and cosine-similarity approach over a small PostgreSQL-backed corpus. It is not a large-scale vector-search architecture and does not crawl URLs.
