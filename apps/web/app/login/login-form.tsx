@@ -1,7 +1,8 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { API_BASE, apiFetch } from '@/lib/api';
 
 type Membership = {
@@ -22,7 +23,6 @@ type SessionResult = {
 
 export default function LoginForm() {
   const router = useRouter();
-  const params = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -32,7 +32,7 @@ export default function LoginForm() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (params.get('select') !== 'membership') return;
+    if (new URLSearchParams(window.location.search).get('select') !== 'membership') return;
     let active = true;
     void apiFetch(API_BASE + '/auth/session', { cache: 'no-store' })
       .then(async (response) => {
@@ -49,7 +49,7 @@ export default function LoginForm() {
         if (active) setError(reason instanceof Error ? reason.message : 'Could not load institution memberships.');
       });
     return () => { active = false; };
-  }, [params]);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
