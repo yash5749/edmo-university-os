@@ -1022,3 +1022,25 @@ input:focus, select:focus, textarea:focus { border-color: #8194df; box-shadow: 0
   .home-workflow-grid { grid-template-columns: 1fr; }
   .home-agent-row { flex-wrap: wrap; }
 }
+
+
+/* Compact dashboard navigation: keep every destination reachable on mobile. */
+@media (max-width: 760px) {
+  .home-sidebar { width: 64px; min-width: 64px; padding-inline: 9px; }
+  .home-sidebar .brand-lockup { padding-inline: 3px; }
+  .home-sidebar .brand-lockup > div:last-child,
+  .home-sidebar .workspace-switcher,
+  .home-sidebar .nav-section-label,
+  .home-sidebar .sidebar-bottom,
+  .home-sidebar .home-nav-label { display: none !important; }
+  .home-sidebar .primary-nav { margin-top: 18px; }
+  .home-sidebar .nav-item,
+  .home-sidebar .nav-item:not(.active) {
+    display: flex;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+  .home-sidebar .nav-item svg { width: 18px; height: 18px; }
+}
