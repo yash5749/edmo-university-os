@@ -10,7 +10,7 @@ This plan records the delivered prototype state. It is not a statement of produc
 |---:|---|---|---|
 | 1 | Foundation | npm workspaces; Next.js web app; NestJS API; BullMQ worker; PostgreSQL/Redis local infrastructure; shared contracts; provider interface | CI install, type-check and build |
 | 2 | University domain | Prisma 7 schema, migrations, tenant-scoped relationships and repeatable Northstar seed | Prisma validate, migrations, seed twice, seed verifier |
-| 3 | Agent execution | One supervised marketing workflow with LangGraph checkpointing, BullMQ dispatch, fixed tools and independent approval | verify:agent-run |
+| 3 | Agent execution | Two supervised LangGraph workflows: Marketing Research Copilot (external search, internal programme/cycle/CRM tools, bounded observe-and-follow-up, cited campaign/email proposal) and Admissions Review Copilot (sanitized application packet, evidence briefing, no admission decision); workflow-specific tool registries and approval gates | verify:agent-run; verify:admissions-agent |
 | 4 | Marketing operations | CRM, consent, segments, campaign drafts, approval, simulated delivery and event metrics | verify:marketing |
 | 5 | Student engagement | Knowledge ingestion, retrieval/citations, student conversations, inquiries and counselor escalation | verify:student-engagement |
 | 6 | Admissions | Application workflow, private documents, advisory extraction, human checklist/review/decision | verify:admissions; verify:storage |
@@ -37,17 +37,30 @@ This plan records the delivered prototype state. It is not a statement of produc
 - Institution IDs and composite relationships for tenant-owned domain data.
 - Versioned migrations and idempotent Northstar demo seed.
 
-### 3. Agent execution engine — implemented with a deliberately narrow capability set
+### 3. Agent execution engine — implemented as two supervised department workflows
 
-- LangGraph.js graph with PostgreSQL checkpoints.
-- BullMQ job dispatch for start/resume.
-- Mock and OpenAI-compatible AI provider adapters.
-- Fixed registry of two read tools and one approval-gated campaign-draft tool.
-- Persisted run/task/tool-call/approval records.
-- Idempotent run creation and tool-call behavior.
-- Different requester and reviewer required before the campaign draft write resumes.
+**Marketing Research Copilot**
+- LangGraph.js graph with PostgreSQL checkpoints and BullMQ start/resume dispatch.
+- OpenAI-compatible provider adapter for live planning, research reflection and campaign synthesis; deterministic mock is rejected for live agent runs.
+- Tavily external market search with bounded query/result handling and source metadata.
+- Five registered tools: programme read, open admission-cycle read, external market search, aggregate CRM audience analysis and approval-gated campaign + email draft creation.
+- Evidence observation and one bounded follow-up pass of at most two extra searches.
+- Source-backed findings with exact returned-URL validation and persisted proposal.
+- Marketing Copilot prompt, execution timeline, cited findings and independent reviewer controls.
 
-**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools.
+**Admissions Review Copilot**
+- Separate LangGraph graph selected by AgentRun.workflowType.
+- Reads eligible application review queues and a privacy-filtered application packet.
+- Exposes only programme/intake, checklist status, document status and extraction metadata; no applicant contact details or document contents are sent to the model.
+- Produces an advisory reviewer briefing and deterministic evidence-readiness classification.
+- Independent approval is required before saving reviewerSummary to an active application review.
+- Cannot update checklist/document state, complete a review, change application status or record admission decisions.
+- Admissions Copilot prompt, execution timeline, recent run history and reviewer controls in the Admissions workspace.
+
+**Shared controls**
+- Workflow-specific roles, fixed tool registries, idempotent tool-call audit, persisted AgentRun/AgentTask/AgentToolCall/AgentApprovalRequest and independent requester/reviewer enforcement.
+
+**Not delivered in this milestone:** a general multi-agent workforce, arbitrary tool generation, external communication, scheduling, payment or admissions-decision tools. Live model/search calls require credentials; CI uses deterministic fixtures.
 
 ### 4. Marketing operations — implemented; delivery simulated
 
@@ -119,7 +132,7 @@ The workflow .github/workflows/ci.yml performs:
 5. Build runtime packages.
 6. Verify staff authentication/session revocation.
 7. Verify the private-document S3-compatible adapter against a local test server.
-8. Verify the supervised agent run.
+8. Verify the marketing research graph and the admissions review graph, including independent approvals, rejection paths and their domain-write boundaries.
 9. Verify marketing operations.
 10. Verify student engagement.
 11. Verify admissions.

@@ -61,7 +61,13 @@ All routes require staff context. Run creation requires an Idempotency-Key heade
 | GET | /api/agent-runs/:runId | Read run state and audit details |
 | POST | /api/agent-runs/:runId/approval | Approve/reject the pending request |
 
-CreateAgentRunDto accepts a 20–1500 character objective and only SUPERVISED autonomy. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters.
+CreateAgentRunDto accepts a 20–1500 character objective, optional workflowType MARKETING_RESEARCH or ADMISSIONS_REVIEW, and only SUPERVISED autonomy. If omitted, workflowType defaults to MARKETING_RESEARCH. ReviewAgentApprovalDto accepts APPROVE or REJECT, with an optional reason up to 500 characters.
+
+Workflow capabilities:
+- MARKETING_RESEARCH: LLM research planning, programme/cycle reads, Tavily external search, aggregate CRM audience analysis, bounded research reflection, source-backed synthesis and independent approval before saving campaign + email DRAFT records. Requires AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY in the worker environment.
+- ADMISSIONS_REVIEW: LLM selection from an eligible review queue, privacy-filtered application packet reads, evidence-completeness briefing and independent approval before saving reviewerSummary only. Requires the LLM provider but does not require Tavily.
+
+Both workflows use workflow-specific staff roles and reject self-approval. The mock provider is not accepted for live agent runs. Admissions tooling cannot change checklist/document status, application status or admission decisions.
 
 ## 5. Marketing
 

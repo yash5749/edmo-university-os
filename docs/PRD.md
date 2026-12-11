@@ -64,20 +64,28 @@ EDMO explores a unified workflow model where:
 ### 5.2 Agent operations
 
 **Requirement**
-- Convert an objective into a structured plan.
-- Restrict execution to approved tools.
-- Persist execution and tool-call state.
-- Pause a write for an independent reviewer.
-- Resume or reject the proposed operation.
+- Convert marketing and admissions staff objectives into structured, department-specific plans.
+- Research external US higher-education market and competitor positioning for marketing.
+- Read university programme/admission data and analyse the institution's existing marketing audience.
+- Observe tool results and request bounded follow-up research when evidence coverage is insufficient.
+- Synthesize source-backed marketing strategy and campaign/email drafts.
+- Inspect admissions review queues and privacy-filtered application evidence metadata.
+- Prepare advisory evidence-completeness briefings without making admission decisions.
+- Restrict execution to approved tools, persist state, and pause writes for an independent reviewer.
 
 **Delivered**
-- One supervised marketing workflow using LangGraph.js, PostgreSQL checkpoints and BullMQ dispatch.
-- Two institution-scoped read tools and one approval-gated campaign draft tool.
-- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records.
-- Independent requester/reviewer enforcement and an API approval path.
+- Two workflow-specific supervised LangGraph graphs selected by persisted AgentRun.workflowType: MARKETING_RESEARCH and ADMISSIONS_REVIEW.
+- Live OpenAI-compatible LLM adapter for planning and synthesis; mock mode is rejected for live agent runs.
+- Marketing: Tavily-backed external search, institution-scoped programme/admission-cycle reads, aggregate audience/consent analysis, bounded evidence reflection, source-backed findings and campaign/email draft proposal.
+- Admissions: review-queue selection, privacy-filtered application packet reads, deterministic evidence-readiness classification and advisory reviewer briefing.
+- Marketing and Admissions Copilot prompt interfaces, execution timelines, persistent run history, proposal display and approval controls in their respective workspaces.
+- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records, BullMQ start/resume jobs and PostgreSQL graph checkpoints.
+- Workflow-specific role validation and independent requester/reviewer enforcement.
+- Marketing approval atomically creates campaign + email message as DRAFT. Admissions approval saves reviewerSummary only; checklist, application status and decision records remain unchanged.
 
 **Open requirements**
-- Broad orchestration across departments, multiple specialized agent implementations, full management UI, tool-level policy administration and production operational controls.
+- Broad orchestration across every university department, more specialized domain workflows, tool-policy administration and production operational controls.
+- Marketing live research requires AI provider and Tavily credentials; admissions live briefings require an AI provider. CI verifies both graphs with deterministic fixtures rather than live vendor calls.
 
 ### 5.3 Marketing operations
 
@@ -154,7 +162,8 @@ EDMO explores a unified workflow model where:
 
 | Criterion | Current result |
 |---|---|
-| Supervised marketing objective pauses before a write and resumes after an independent approval | Implemented and CI-verified |
+| Marketing objective drives external market research, observes evidence, requests bounded follow-up and synthesizes a cited proposal | Implemented and CI-verified with deterministic provider/search fixtures; live calls require credentials |
+| Supervised marketing proposal pauses before a write and resumes after an independent approval, creating campaign and email DRAFT records | Implemented and CI-verified |
 | Approved campaign can be simulated and event metrics reconcile to stored data | Implemented and CI-verified |
 | Student can ask a question and receive a validated source citation or uncertainty fallback | Implemented and CI-verified |
 | Student inquiry can be captured and routed to a counselor queue | Implemented and CI-verified |

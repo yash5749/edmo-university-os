@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, Check, CircleAlert, CircleCheck, CircleX, Layers3, LayoutDashboard, Megaphone, Sparkles, Users } from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, CircleCheck, CircleX, Layers3, LayoutDashboard, Sparkles, Users } from 'lucide-react';
 import { apiFetch, loadStaffContext } from '@/lib/api';
 
 type Membership = {
@@ -69,6 +69,48 @@ type AudiencePreview = {
     prospect: { firstName: string; lastName: string; email: string };
   }[];
 };
+type AgentRunTask = {
+  id: string;
+  sequence: number;
+  agentName: string;
+  title: string;
+  description: string;
+  toolName: string;
+  status: string;
+  requiresApproval: boolean;
+  output?: unknown;
+  errorMessage?: string | null;
+};
+type AgentResearchSource = {
+  title: string;
+  url: string;
+  snippet: string;
+  publishedDate?: string | null;
+  retrievedAt?: string;
+};
+type AgentRunResult = {
+  summary?: string;
+  strategy?: string;
+  marketSources?: AgentResearchSource[];
+  researchFindings?: Array<{ claim: string; sourceTitle: string; sourceUrl: string; evidence: string }>;
+  emailDraft?: { subject: string; bodyText: string };
+  campaignProposal?: { name: string; objective: string; campaignType: string; primaryChannel: string };
+  campaignDraft?: { campaign?: { id: string; name: string; status: string }; message?: { subject: string; status: string } };
+  approval?: string;
+};
+type AgentRun = {
+  id: string;
+  objective: string;
+  requestedByMembershipId: string;
+  requestedBy?: { user?: { displayName?: string } };
+  status: string;
+  createdAt?: string;
+  errorMessage?: string | null;
+  tasks?: AgentRunTask[];
+  approvals?: Array<{ id: string; status: string; actionSummary: string }>;
+  result?: AgentRunResult | null;
+};
+
 type Metrics = {
   campaign: Campaign;
   audience: {
@@ -107,6 +149,7 @@ export default function MarketingWorkspace() {
   const [segments, setSegments] = useState<Segment[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [agentRuns, setAgentRuns] = useState<AgentRun[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [audience, setAudience] = useState<AudiencePreview | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
@@ -125,6 +168,8 @@ export default function MarketingWorkspace() {
     campaignType: 'PROGRAM_AWARENESS',
     audienceSegmentId: '',
   });
+  const [agentPrompt, setAgentPrompt] = useState('Research the US undergraduate Computer Science market for Fall 2027, compare university programme positioning, analyse our existing audience and prepare a source-backed email campaign proposal.');
+  const [activeAgentRun, setActiveAgentRun] = useState<AgentRun | null>(null);
 
   const selectedMember = useMemo(
     () => context?.memberships.find((item) => item.id === membershipId) ?? null,
@@ -137,8 +182,9 @@ export default function MarketingWorkspace() {
     method = 'GET',
     body?: unknown,
     useContext = true,
+    extraHeaders: Record<string, string> = {},
   ): Promise<T> => {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
     if (useContext && context && membershipId) {
       headers['x-institution-id'] = context.institution.id;
       headers['x-membership-id'] = membershipId;
@@ -173,18 +219,20 @@ export default function MarketingWorkspace() {
       if (!response.ok) throw new Error(payload.message || 'Failed to load ' + path);
       return payload as T;
     };
-    const [dash, people, segmentRows, campaignRows, approvalRows] = await Promise.all([
+    const [dash, people, segmentRows, campaignRows, approvalRows, agentRows] = await Promise.all([
       call<Dashboard>('/marketing/dashboard'),
       call<Prospect[]>('/marketing/prospects'),
       call<Segment[]>('/marketing/segments'),
       call<Campaign[]>('/marketing/campaigns'),
       call<Approval[]>('/marketing/approvals'),
+      call<AgentRun[]>('/agent-runs'),
     ]);
     setDashboard(dash);
     setProspects(people);
     setSegments(segmentRows);
     setCampaigns(campaignRows);
     setApprovals(approvalRows);
+    setAgentRuns(agentRows);
     setCampaignForm((current) => ({
       ...current,
       audienceSegmentId: current.audienceSegmentId || segmentRows[0]?.id || '',
@@ -227,6 +275,22 @@ export default function MarketingWorkspace() {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Refresh failed.'))
       .finally(() => setBusy(false));
   }, [context, membershipId, refresh]);
+
+  useEffect(() => {
+    if (!activeAgentRun?.id || ['COMPLETED', 'FAILED', 'CANCELLED'].includes(activeAgentRun.status)) return;
+    const runId = activeAgentRun.id;
+    const timer = window.setInterval(() => {
+      void api<AgentRun>('/agent-runs/' + runId)
+        .then((run) => {
+          setActiveAgentRun(run);
+          setAgentRuns((current) => [run, ...current.filter((item) => item.id !== run.id)]);
+        })
+        .catch((reason: unknown) => {
+          setError(reason instanceof Error ? reason.message : 'Could not refresh agent execution.');
+        });
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [activeAgentRun?.id, activeAgentRun?.status, api]);
 
   async function runAction(key: string, action: () => Promise<unknown>, success: string) {
     setBusyKey(key);
@@ -316,7 +380,102 @@ export default function MarketingWorkspace() {
     ), decision === 'APPROVE' ? 'Campaign approved.' : 'Campaign returned to draft.');
   }
 
+  async function startMarketingAgent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!agentPrompt.trim() || !context || !membershipId) return;
+    setBusyKey('agent-run');
+    setError('');
+    setNotice('');
+    setActiveAgentRun(null);
+    try {
+      const created = await api<AgentRun>(
+        '/agent-runs',
+        'POST',
+        { objective: agentPrompt.trim(), autonomyLevel: 'SUPERVISED' },
+        true,
+        { 'Idempotency-Key': 'marketing-ui-' + crypto.randomUUID() },
+      );
+      setActiveAgentRun(created);
+      setAgentRuns((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+      setNotice('Agent run queued. It will research the market, analyse the university audience and prepare a proposal.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not start the marketing agent.');
+    } finally {
+      setBusyKey('');
+    }
+  }
+
+  async function openAgentRun(runId: string) {
+    setBusyKey('open-agent-' + runId);
+    setError('');
+    try {
+      const run = await api<AgentRun>('/agent-runs/' + runId);
+      setActiveAgentRun(run);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not open the saved agent run.');
+    } finally {
+      setBusyKey('');
+    }
+  }
+
+  async function reviewAgentProposal(decision: 'APPROVE' | 'REJECT') {
+    if (!activeAgentRun) return;
+    await runAction(
+      'agent-approval',
+      async () => {
+        const response = await api(
+          '/agent-runs/' + activeAgentRun.id + '/approval',
+          'POST',
+          {
+            decision,
+            reason: decision === 'APPROVE'
+              ? 'Approved the researched campaign and email draft.'
+              : 'Rejected the researched campaign proposal.',
+          },
+        );
+        return response;
+      },
+      decision === 'APPROVE'
+        ? 'Agent proposal approved. The worker is saving the campaign and email as drafts.'
+        : 'Agent proposal rejected. No campaign will be created.',
+    );
+    try {
+      const latest = await api<AgentRun>('/agent-runs/' + activeAgentRun.id);
+      setActiveAgentRun(latest);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not refresh the reviewed agent run.');
+    }
+  }
+
   const selectedCampaign = campaigns.find((campaign) => campaign.id === selectedCampaignId) ?? null;
+  const sectionMeta = {
+    overview: {
+      eyebrow: 'WORKSPACE OVERVIEW',
+      title: 'Marketing overview',
+      description: 'A clear view of prospect growth, campaign activity and the controls protecting your audience.',
+    },
+    prospects: {
+      eyebrow: 'AUDIENCE MANAGEMENT',
+      title: 'Prospect CRM',
+      description: 'Review institution-scoped contacts, programme interests and marketing permissions.',
+    },
+    segments: {
+      eyebrow: 'AUDIENCE MANAGEMENT',
+      title: 'Audience segments',
+      description: 'Create reusable audience rules and inspect how many prospects match each segment.',
+    },
+    campaigns: {
+      eyebrow: 'CAMPAIGN OPERATIONS',
+      title: 'Campaign studio',
+      description: 'Research the market, prepare campaign drafts and move them through human review.',
+    },
+    approvals: {
+      eyebrow: 'GOVERNANCE',
+      title: 'Approval inbox',
+      description: 'Review campaign requests independently before any simulated delivery takes place.',
+    },
+  } as const;
+  const activeSection = sectionMeta[tab];
 
   return (
     <main className={'mk-shell mk-view-' + tab}>
@@ -325,7 +484,6 @@ export default function MarketingWorkspace() {
         <div className="mk-tenant"><span className="mk-tenant-avatar">N</span><span><strong>{context?.institution.name ?? 'Northstar University'}</strong><small>Demo institution</small></span></div>
         <div className="mk-nav-label">WORKSPACE</div>
         <a className="mk-nav-item" href="/"><LayoutDashboard className="mk-nav-icon" size={17} strokeWidth={1.8} />Overview</a>
-        <a className="mk-nav-item active" href="/marketing"><Megaphone className="mk-nav-icon" size={17} strokeWidth={1.8} />Marketing operations</a>
         <div className="mk-nav-label">MARKETING</div>
         {([
           { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -363,11 +521,14 @@ export default function MarketingWorkspace() {
         <div className="mk-content">
           <div className="mk-title-row">
             <div>
-              <div className="mk-eyebrow">NORTHSTAR UNIVERSITY / MARKETING</div>
-              <h1>Marketing operations</h1>
-              <p>Manage prospects, build audiences and run approved campaigns with consent controls.</p>
+              <div className="mk-eyebrow">NORTHSTAR UNIVERSITY / {activeSection.eyebrow}</div>
+              <h1>{activeSection.title}</h1>
+              <p>{activeSection.description}</p>
             </div>
             <div className="mk-title-actions">
+              <button className="mk-primary-button mk-header-cta" type="button" onClick={() => setTab('campaigns')}>
+                <Sparkles size={15}/> Open AI Copilot
+              </button>
               <span className="mk-staff-chip">{selectedMember ? initials(selectedMember.user.displayName) : '—'}</span>
               <div><strong>{selectedMember?.user.displayName ?? 'Loading staff'}</strong><small>{prettyStatus(selectedMember?.role ?? 'DEMO')}</small></div>
             </div>
@@ -377,26 +538,14 @@ export default function MarketingWorkspace() {
           {notice ? <div className="mk-alert success" role="status">{notice}</div> : null}
           {busy && !dashboard ? <div className="mk-loading">Connecting to the marketing operations API…</div> : null}
 
-          <section className="mk-stat-grid">
-            <article className="mk-stat"><span>Prospects in CRM</span><strong>{dashboard?.prospects ?? '—'}</strong><small>{dashboard?.newProspects ?? '—'} new prospects</small></article>
-            <article className="mk-stat"><span>Campaigns</span><strong>{dashboard?.campaigns ?? '—'}</strong><small>Drafts and active records</small></article>
-            <article className="mk-stat"><span>Pending approvals</span><strong>{dashboard?.pendingApprovals ?? '—'}</strong><small>Require independent review</small></article>
-            <article className="mk-stat"><span>Suppressed recipients</span><strong>{dashboard?.suppressedRecipients ?? '—'}</strong><small>Not eligible for marketing email</small></article>
-          </section>
-
-          <nav className="mk-tabbar" aria-label="Marketing workspace views">
-            {([
-              ['overview', 'Overview'],
-              ['prospects', 'Prospect CRM'],
-              ['segments', 'Audience segments'],
-              ['campaigns', 'Campaign studio'],
-              ['approvals', 'Approval inbox'],
-            ] as const).map(([id, label]) => (
-              <button key={id} type="button" className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>
-                {label}{id === 'approvals' && approvals.length > 0 ? <b>{approvals.length}</b> : null}
-              </button>
-            ))}
-          </nav>
+          {tab === 'overview' ? (
+            <section className="mk-stat-grid">
+              <article className="mk-stat"><span>Prospects in CRM</span><strong>{dashboard?.prospects ?? '—'}</strong><small>{dashboard?.newProspects ?? '—'} new prospects</small></article>
+              <article className="mk-stat"><span>Campaigns</span><strong>{dashboard?.campaigns ?? '—'}</strong><small>Drafts and active records</small></article>
+              <article className="mk-stat"><span>Pending approvals</span><strong>{dashboard?.pendingApprovals ?? '—'}</strong><small>Require independent review</small></article>
+              <article className="mk-stat"><span>Suppressed recipients</span><strong>{dashboard?.suppressedRecipients ?? '—'}</strong><small>Not eligible for marketing email</small></article>
+            </section>
+          ) : null}
 
           {tab === 'overview' ? (
             <div className="mk-grid">
@@ -445,7 +594,7 @@ export default function MarketingWorkspace() {
 
           {tab === 'prospects' ? (
             <div className="mk-grid">
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-prospect-list-panel">
                 <div className="mk-panel-head"><div><h2>Prospect CRM</h2><p>Institution-scoped contacts and programme interests</p></div><span className="mk-pill">{prospects.length} RECORDS</span></div>
                 <div className="mk-filter-row"><input value={prospectQuery} onChange={(event) => setProspectQuery(event.target.value)} placeholder="Search name or email" /><button onClick={() => {
                   if (!context || !membershipId) return;
@@ -488,7 +637,7 @@ export default function MarketingWorkspace() {
                   <button className="mk-primary-button" disabled={!canManage || busyKey === 'create-segment'}>Create segment</button>
                 </form>
               </section>
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-segments-list-panel">
                 <div className="mk-panel-head"><div><h2>Saved segments</h2><p>Counts update against the current CRM records</p></div></div>
                 <div className="mk-list">
                   {segments.map((segment) => (
@@ -507,7 +656,160 @@ export default function MarketingWorkspace() {
 
           {tab === 'campaigns' ? (
             <div className="mk-grid mk-campaign-workspace">
-              <section className="mk-panel">
+              <section className="mk-panel mk-span-2 mk-copilot-panel">
+                <div className="mk-panel-head">
+                  <div>
+                    <h2>AI Marketing Copilot</h2>
+                    <p>Research the external market, analyse university data and prepare a campaign proposal.</p>
+                  </div>
+                  <span className="mk-pill">SUPERVISED AGENT</span>
+                </div>
+                <form className="mk-form" onSubmit={startMarketingAgent}>
+                  <label>
+                    Marketing objective
+                    <textarea
+                      required
+                      minLength={20}
+                      rows={4}
+                      value={agentPrompt}
+                      onChange={(event) => setAgentPrompt(event.target.value)}
+                      placeholder="Example: Research US undergraduate CS programmes, compare competitor positioning, analyse our Fall 2027 prospect audience and prepare an email campaign."
+                    />
+                  </label>
+                  <div className="mk-panel-head">
+                    <small className="mk-muted">The agent can search external sources and read institution-scoped data. Campaign creation requires a different authorised reviewer.</small>
+                    <button className="mk-primary-button" disabled={!canManage || busyKey === 'agent-run' || !agentPrompt.trim()}>
+                      {busyKey === 'agent-run' ? 'Starting agent…' : 'Run marketing agent'}
+                    </button>
+                  </div>
+                  <small className="mk-muted">Live research requires AI_PROVIDER=openai-compatible, AI_API_KEY, AI_MODEL and TAVILY_API_KEY in the worker environment. Mock mode is deliberately rejected for live agent runs.</small>
+                </form>
+              </section>
+
+              <div className="mk-agent-layout">
+              <section className="mk-panel mk-agent-runs-panel">
+                <div className="mk-panel-head">
+                  <div>
+                    <h2>Recent agent runs</h2>
+                    <p>Saved research sessions and pending campaign proposals</p>
+                  </div>
+                  <span className="mk-pill">{agentRuns.length} RUNS</span>
+                </div>
+                <div className="mk-list">
+                  {agentRuns.slice(0, 8).map((run) => (
+                    <button
+                      key={run.id}
+                      type="button"
+                      className={'mk-list-row clickable ' + (activeAgentRun?.id === run.id ? 'selected' : '')}
+                      onClick={() => void openAgentRun(run.id)}
+                      disabled={busyKey === 'open-agent-' + run.id}
+                    >
+                      <span className="mk-row-icon approval"><Sparkles size={16}/></span>
+                      <span className="mk-row-main">
+                        <strong>{run.objective}</strong>
+                        <small>{run.requestedBy?.user?.displayName ?? 'Marketing staff'} · {new Date(run.createdAt ?? Date.now()).toLocaleString()}</small>
+                      </span>
+                      <span className={'mk-status ' + run.status.toLowerCase()}>{prettyStatus(run.status)}</span>
+                    </button>
+                  ))}
+                  {agentRuns.length === 0 ? <div className="mk-empty">No agent runs yet. Submit an objective above to start research.</div> : null}
+                </div>
+              </section>
+
+              {activeAgentRun ? (
+                <section className="mk-panel mk-agent-execution-panel">
+                  <div className="mk-panel-head">
+                    <div>
+                      <h2>Agent execution</h2>
+                      <p>{activeAgentRun.objective}</p>
+                    </div>
+                    <span className={'mk-status ' + activeAgentRun.status.toLowerCase()}>{prettyStatus(activeAgentRun.status)}</span>
+                  </div>
+                  {activeAgentRun.errorMessage ? <div className="mk-alert error">{activeAgentRun.errorMessage}</div> : null}
+                  {activeAgentRun.result?.summary ? <p>{activeAgentRun.result.summary}</p> : null}
+                  {activeAgentRun.tasks?.length ? (
+                    <div className="mk-list">
+                      {activeAgentRun.tasks.map((task) => (
+                        <div className="mk-list-row" key={task.id}>
+                          <span className="mk-row-icon approval"><Sparkles size={16}/></span>
+                          <span className="mk-row-main">
+                            <strong>{task.title}</strong>
+                            <small>{task.agentName} · {task.toolName}</small>
+                            <small>{task.description}</small>
+                          </span>
+                          <span className={'mk-status ' + task.status.toLowerCase()}>{prettyStatus(task.status)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <div className="mk-loading">Waiting for the worker to plan the research tasks…</div>}
+
+                  {activeAgentRun.result?.strategy ? (
+                    <div className="mk-message-preview">
+                      <small>PROPOSED CAMPAIGN STRATEGY</small>
+                      <p>{activeAgentRun.result.strategy}</p>
+                    </div>
+                  ) : null}
+
+                  {activeAgentRun.result?.researchFindings?.length ? (
+                    <div className="mk-list">
+                      <div className="mk-panel-head"><h3>Market research findings</h3><span className="mk-pill">{activeAgentRun.result.researchFindings.length} CITED</span></div>
+                      {activeAgentRun.result.researchFindings.map((finding, index) => (
+                        <article className="mk-list-row" key={finding.sourceUrl + index}>
+                          <span className="mk-row-main">
+                            <strong>{finding.claim}</strong>
+                            <small>{finding.evidence}</small>
+                            <a href={finding.sourceUrl} target="_blank" rel="noreferrer" className="mk-text-button">{finding.sourceTitle} <ArrowUpRight size={13}/></a>
+                          </span>
+                        </article>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {activeAgentRun.result?.emailDraft ? (
+                    <div className="mk-message-preview">
+                      <small>PROPOSED EMAIL · NOT SENT</small>
+                      <strong>{activeAgentRun.result.emailDraft.subject}</strong>
+                      <p>{activeAgentRun.result.emailDraft.bodyText}</p>
+                    </div>
+                  ) : null}
+
+                  {activeAgentRun.status === 'WAITING_FOR_APPROVAL' ? (
+                    <div className="mk-panel">
+                      <div className="mk-panel-head">
+                        <div><h3>Human approval required</h3><p>{activeAgentRun.approvals?.[0]?.actionSummary ?? 'Review the researched campaign proposal before creating drafts.'}</p></div>
+                        <span className="mk-pill amber">PENDING</span>
+                      </div>
+                      {selectedMember?.id === activeAgentRun.requestedByMembershipId ? (
+                        <div className="mk-alert">The requester cannot approve their own proposal. Switch to the Northstar Admin account in the Acting as selector, or sign in as a different authorised reviewer.</div>
+                      ) : (
+                        <div className="mk-review-actions">
+                          <button disabled={!canManage || !!busyKey} onClick={() => void reviewAgentProposal('REJECT')}>Reject proposal</button>
+                          <button className="mk-primary-button" disabled={!canManage || !!busyKey} onClick={() => void reviewAgentProposal('APPROVE')}>Approve and create drafts</button>
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {activeAgentRun.status === 'COMPLETED' ? (
+                    <div className="mk-alert success">
+                      Agent workflow completed. Approval: {activeAgentRun.result?.approval ?? '—'}.
+                      {activeAgentRun.result?.campaignDraft?.campaign ? (
+                        <span> Campaign created: {activeAgentRun.result.campaignDraft.campaign.name} ({activeAgentRun.result.campaignDraft.campaign.status}). The email remains a draft; no recipient was contacted.</span>
+                      ) : <span> No campaign was created.</span>}
+                    </div>
+                  ) : null}
+                </section>
+              ) : (
+                <section className="mk-panel mk-agent-placeholder">
+                  <Sparkles size={22}/>
+                  <strong>Select a research session</strong>
+                  <p>Choose a saved run to inspect its tasks, findings, proposed strategy and approval state.</p>
+                </section>
+              )}
+              </div>
+
+              <div className="mk-campaign-management-grid">
+              <section className="mk-panel mk-create-campaign-panel">
                 <div className="mk-panel-head"><div><h2>New campaign draft</h2><p>Email only · no external delivery</p></div><span className="mk-pill">DRAFT</span></div>
                 <form className="mk-form" onSubmit={createCampaign}>
                   <label>Campaign name<input required value={campaignForm.name} onChange={(event) => setCampaignForm({ ...campaignForm, name: event.target.value })}/></label>
@@ -517,7 +819,7 @@ export default function MarketingWorkspace() {
                   <button className="mk-primary-button" disabled={!canManage || !segments.length || busyKey === 'create-campaign'}>Create campaign draft</button>
                 </form>
               </section>
-              <section className="mk-panel mk-span-2">
+              <section className="mk-panel mk-studio-panel">
                 <div className="mk-panel-head"><div><h2>Campaign studio</h2><p>Generate, preview, request approval, simulate and measure</p></div><span className="mk-pill amber">SIMULATED</span></div>
                 <div className="mk-campaign-list">
                   {campaigns.map((campaign) => (
@@ -567,6 +869,7 @@ export default function MarketingWorkspace() {
                   </div>
                 ) : <div className="mk-empty">Create or select a campaign to open the studio.</div>}
               </section>
+              </div>
             </div>
           ) : null}
 

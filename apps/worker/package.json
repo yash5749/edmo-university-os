@@ -9,6 +9,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:agent-run": "tsx src/agent-run/verify-workflow.ts",
+    "verify:admissions-agent": "tsx src/agent-run/verify-admissions.ts",
     "verify:enrollment-reminders": "tsx src/enrollment-reminders/verify-workflow.ts"
   },
   "dependencies": {

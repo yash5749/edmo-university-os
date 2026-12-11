@@ -56,6 +56,8 @@ jobs:
         run: npm run verify:storage
       - name: Verify supervised agent workflow
         run: npm run verify:agent-run --workspace @edmo/worker
+      - name: Verify supervised admissions copilot workflow
+        run: npm run verify:admissions-agent --workspace @edmo/worker
       - name: Verify marketing operations workflow
         run: npm run verify:marketing
       - name: Verify student engagement workflow

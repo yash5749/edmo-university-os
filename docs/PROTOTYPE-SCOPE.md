@@ -62,24 +62,33 @@ The demo institution, Northstar University, is fictional. Its Fall 2027 intake, 
 ### 3.3 Supervised agent execution
 
 **Implemented**
-- One end-to-end supervised marketing planning path.
-- Structured plan output validated against a fixed schema and fixed tool registry.
-- Two institution-scoped read tools: list programmes and list open admission cycles.
-- One approval-gated write tool: create a marketing campaign in DRAFT.
-- AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest persistence.
-- BullMQ start/resume transport and retry handling.
-- LangGraph state transitions, approval interrupt/resume and PostgreSQL checkpoints.
-- Independent reviewer check: the requester cannot approve their own write.
-- Idempotency key on run creation and idempotent tool-call records.
+- Two explicit workflow types persisted on AgentRun: MARKETING_RESEARCH and ADMISSIONS_REVIEW.
+- Provider-neutral LLM boundary; both live agent workflows reject deterministic mock mode and require a real OpenAI-compatible provider.
+- Marketing Research Copilot: institution-owned programme and audience selection, two to four initial external search queries, programme/cycle reads, aggregate CRM audience analysis, evidence reflection with at most two follow-up searches, source-backed strategy/email proposal and atomic campaign + email DRAFT creation after independent approval.
+- Admissions Review Copilot: selects an eligible application/review pair from the active institution review queue, reads a sanitized application packet, classifies evidence readiness, generates an advisory reviewer briefing and saves it to ApplicationReview.reviewerSummary only after independent approval.
+- Marketing external market search through the Tavily Search API, with source URL/title/snippet/retrieval metadata and URL allow-list validation.
+- Admissions tools expose no applicant contact details, document file names, document bytes or extracted personal values to the model.
+- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records, BullMQ start/resume jobs and LangGraph PostgreSQL checkpoints.
+- Workflow-specific staff role checks and independent requester/reviewer enforcement.
+- Marketing and Admissions Copilot entry points, task timelines, persistent run history, proposal/evidence display and approval controls in their respective workspaces.
+
+**Required configuration**
+- AI_PROVIDER=openai-compatible, AI_API_KEY (or OPENAI_API_KEY), AI_MODEL, and optional AI_BASE_URL for both agent workflows.
+- TAVILY_API_KEY for Marketing Research Copilot only.
+- The default .env.example remains AI_PROVIDER=mock; live agent runs fail clearly until real provider credentials are configured. CI uses deterministic fixtures and does not claim live LLM or external search execution.
 
 **Simulated / constrained**
-- A model provider can plan the workflow, but the only write permitted by this milestone is a campaign draft. It cannot send or schedule a message.
+- Marketing campaign and email records remain DRAFT. No email is scheduled or delivered.
+- Research sources and model analysis are evidence for staff; the prototype does not independently verify external claims or university policy.
+- Marketing reflection permits one bounded follow-up pass with at most two extra queries.
+- Admissions briefing saves only to an active review with an empty reviewerSummary. It does not change application status, checklist or document status, reviewer notes or admission decisions.
+- Admissions readiness classification is based on existing application checklist/document states; the agent does not inspect original document bytes.
 
 **Not delivered**
-- A general-purpose planner for every university department.
-- Five separately deployed autonomous agents matching the conceptual responsibility matrix.
-- Arbitrary tool generation, SQL, unrestricted browser/network access, autonomous campaign sending, admissions decisions, financial actions or payment tools.
-- A dedicated full agent-run operations console. The tested run/approval surface is an API workflow; the dashboard's workforce information is illustrative.
+- A general-purpose autonomous workforce or separate deployed agents for all five conceptual domains.
+- Arbitrary tools, unrestricted browser/URL access, SQL, shell, campaign sending, scheduling, ad spend, payment tools, scholarship actions or admission-decision tools.
+- Autonomous document authenticity verification, checklist verification, review completion or admission decisions.
+- Live campaign analytics or external provider delivery confirmation.
 
 ### 3.4 Marketing operations
 
@@ -176,7 +185,7 @@ The demo institution, Northstar University, is fictional. Its Fall 2027 intake, 
 |---|---|---|
 | 1 | Repository, runtime and local infrastructure foundation | Implemented |
 | 2 | University domain and persistence | Implemented |
-| 3 | Supervised agent execution | Implemented with one constrained marketing workflow |
+| 3 | Supervised agent execution | Implemented with supervised Marketing Research and Admissions Review workflows; external research and approval-gated domain writes are bounded |
 | 4 | Marketing operations | Implemented; delivery simulated |
 | 5 | Student engagement | Implemented; small corpus and pasted-text ingestion |
 | 6 | Admissions operations | Implemented; extraction advisory, human review/decision |
@@ -193,7 +202,7 @@ CI contains a dedicated verifier for each of the eight milestone areas, plus Pri
 - Payment gateway, bank feed, invoicing, refund or reconciliation integration.
 - OCR, handwriting recognition, scanned-image processing or document authenticity checks.
 - Autonomous admissions, scholarship, financial-aid or eligibility decisions.
-- General multi-agent orchestration across all departments.
+- General multi-agent orchestration across all departments; the implemented scope is two supervised workflows.
 - URL crawling, full knowledge lifecycle, large-scale vector database or retrieval evaluation suite.
 - Enterprise SSO/MFA, advanced account recovery and production security operations.
 - Production observability, service-level objectives, load testing, disaster recovery and penetration testing.

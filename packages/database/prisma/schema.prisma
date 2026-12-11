@@ -304,6 +304,11 @@ enum AgentAutonomyLevel {
   BOUNDED
 }
 
+enum AgentWorkflowType {
+  MARKETING_RESEARCH
+  ADMISSIONS_REVIEW
+}
+
 enum AgentRunStatus {
   QUEUED
   PLANNING
@@ -903,6 +908,7 @@ model AgentRun {
   requestedByMembershipId String @db.Uuid
   idempotencyKey String @db.VarChar(180)
   objective String @db.Text
+  workflowType AgentWorkflowType @default(MARKETING_RESEARCH)
   autonomyLevel AgentAutonomyLevel @default(SUPERVISED)
   status AgentRunStatus @default(QUEUED)
   plan Json?

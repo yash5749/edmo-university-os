@@ -7,6 +7,8 @@ import { createAiProviderFromEnv } from '@edmo/ai-provider';
 import { AGENT_RUN_QUEUE_NAME, ENROLLMENT_REMINDER_QUEUE_NAME, type AgentQueueJob } from '@edmo/shared';
 import { createPrismaAdapter, PrismaClient } from '@edmo/database';
 import { createAgentRunGraph } from './agent-run/graph.js';
+import { createAdmissionsAgentRunGraph } from './agent-run/admissions-graph.js';
+import { createMarketSearchProviderFromEnv } from './agent-run/market-search.js';
 import { refreshEnrollmentReminders } from './enrollment-reminders/refresh-reminders.js';
 
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
@@ -23,7 +25,14 @@ async function bootstrap(): Promise<void> {
   const checkpointer = PostgresSaver.fromConnString(databaseUrl);
   await prisma.$connect();
   await checkpointer.setup();
-  const graph = createAgentRunGraph({ prisma, aiProvider: createAiProviderFromEnv(), checkpointer });
+  const aiProvider = createAiProviderFromEnv();
+  const marketingGraph = createAgentRunGraph({
+    prisma,
+    aiProvider,
+    marketSearch: createMarketSearchProviderFromEnv(),
+    checkpointer,
+  });
+  const admissionsGraph = createAdmissionsAgentRunGraph({ prisma, aiProvider, checkpointer });
   const connection = {
     host: process.env.REDIS_HOST ?? 'localhost',
     port: Number(process.env.REDIS_PORT ?? 6379),
@@ -59,6 +68,9 @@ async function bootstrap(): Promise<void> {
       if (['COMPLETED', 'CANCELLED', 'FAILED'].includes(run.status)) return { runId, status: run.status, skipped: true };
 
       const config = { configurable: { thread_id: runId } };
+      const graph = (run.workflowType === 'ADMISSIONS_REVIEW' ? admissionsGraph : marketingGraph) as unknown as {
+        invoke(input: unknown, config: { configurable: { thread_id: string } }): Promise<unknown>;
+      };
       if (job.data.action === 'start') {
         if (run.status === 'WAITING_FOR_APPROVAL') return { runId, status: run.status, skipped: true };
         await graph.invoke({
