@@ -23,10 +23,10 @@ The API and worker are co-located only to keep the first preview on free compute
 1. Push this branch or merge the deployment PR into `main`.
 2. In the Render Dashboard, choose **New → Blueprint** and connect `yash5749/edmo-university-os`.
 3. Select the branch containing `render.yaml` (use `main` after the PR is merged) and review the resources before applying.
-4. Render will request values for the Blueprint variables marked `sync: false`. Configure the provider and object-storage credentials listed below. Do not paste secrets into GitHub, this document, issue comments or application logs.
+4. Render will request values for the Blueprint variables marked `sync: false` during initial Blueprint creation. Configure the provider and object-storage credentials listed below. Render does not prompt again for newly added `sync: false` variables on later Blueprint syncs; add those manually in the service settings. Do not paste secrets into GitHub, this document, issue comments or application logs.
 5. Apply the Blueprint and wait for both web services to report Live/Healthy. The core service deploy runs migrations and verifies the synthetic seed before starting the API and worker.
 
-The default web URL is expected to be `https://edmo-web.onrender.com`. If Render assigns a different hostname or you attach a custom domain, update the core service's `WEB_ORIGIN` to that exact HTTPS origin and update the browser URL used below. If you rename the core service, sync the Blueprint so `API_INTERNAL_HOST` refreshes.
+The default web URL is expected to be `https://edmo-web.onrender.com`. The core service's `WEB_ORIGIN` is derived from the web service's `RENDER_EXTERNAL_HOSTNAME`; if you attach a custom web domain, update `WEB_ORIGIN` manually to that exact HTTPS origin. If you rename the core service, sync the Blueprint so `API_INTERNAL_HOST` refreshes. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
 
 ## 3. Required environment values
 
