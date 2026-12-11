@@ -20,7 +20,7 @@ This directory documents the **delivered prototype**, its intended product conte
 |---|---|
 | [Product Requirements Document](PRD.md) | Problem framing, target users, prototype requirements and what remains open |
 | [Security and Data Handling](SECURITY.md) | Implemented security baseline, prototype-only protections and production gaps |
-| [Agent Execution](AGENT-EXECUTION.md) | Marketing market research and campaign synthesis plus Admissions evidence-review briefing, workflow-specific tools, roles and approval boundaries |
+| [Agent Execution](AGENT-EXECUTION.md) | Marketing market research and Admissions evidence-review briefing, workflow tools/roles/approval boundaries, real-provider configuration and live acceptance runbook |
 | [Agent Responsibility and Authority](AGENTS.md) | Conceptual domain responsibilities versus the agent capabilities actually deployed |
 
 ## Architecture decisions
