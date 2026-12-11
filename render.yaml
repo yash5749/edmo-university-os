@@ -50,7 +50,10 @@ services:
       - key: WORKER_ENABLED
         value: "true"
       - key: WEB_ORIGIN
-        value: https://edmo-web.onrender.com
+        fromService:
+          type: web
+          name: edmo-web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: EDMO_DEMO_MODE
         value: "true"
       - key: DEMO_STAFF_PASSWORD
@@ -70,8 +73,6 @@ services:
         sync: false
       - key: AI_MODEL
         sync: false
-      - key: AI_BASE_URL
-        sync: false
       - key: TAVILY_API_KEY
         sync: false
       - key: DOCUMENT_STORAGE_PROVIDER
@@ -86,8 +87,6 @@ services:
         sync: false
       - key: S3_SECRET_ACCESS_KEY
         sync: false
-      - key: S3_SESSION_TOKEN
-        sync: false
 
   - type: keyvalue
     name: edmo-cache
@@ -100,5 +99,6 @@ databases:
   - name: edmo-database
     region: singapore
     plan: free
+    postgresMajorVersion: "17"
     databaseName: edmo_university_os
     user: edmo
