@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/yash5749/edmo-university-os/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yash5749/edmo-university-os/actions/workflows/ci.yml)
 
-> **Prototype status · 11 December 2026**  
+> **Prototype status · 12 December 2026**  
 > The eight planned delivery milestones are implemented and covered by the repository's CI verification workflow. This is a functional prototype built around fictional Northstar University data. It is **not a production university information system**, is not approved for real student records, and does not provide live email/SMS delivery, payment processing, or autonomous admission decisions.
 
 EDMO demonstrates how one institution-scoped platform can connect prospective-student engagement to recruitment, application review and enrollment follow-through while keeping consequential decisions and external side effects under human control.
@@ -213,7 +213,7 @@ Start at the [documentation index](docs/README.md). The most useful references a
 - [Product requirements](docs/PRD.md)
 - [Milestone delivery status](docs/DEVELOPMENT-PLAN.md)
 - [Security and prototype limitations](docs/SECURITY.md)
-- [Agent execution model](docs/AGENT-EXECUTION.md)
+- [Agent execution model and live acceptance runbook](docs/AGENT-EXECUTION.md)
 
 ## Project identity
 
