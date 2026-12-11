@@ -52,6 +52,8 @@ jobs:
         run: npm run build:runtime-packages
       - name: Verify staff authentication and session revocation
         run: npm run verify:auth
+      - name: Verify private document S3 storage adapter
+        run: npm run verify:storage
       - name: Verify supervised agent workflow
         run: npm run verify:agent-run --workspace @edmo/worker
       - name: Verify marketing operations workflow

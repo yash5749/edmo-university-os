@@ -189,3 +189,9 @@ Select a membership with `POST /api/auth/membership` and body `{"membershipId":"
 Staff request IDs are returned in `X-Request-Id`; authenticated staff route access metadata is persisted in `audit_logs`. The demo credentials are synthetic local/test data only.
 
 The worker performs one enrollment reminder refresh at startup and schedules an hourly repeatable BullMQ job. Reminders are in-app only; the system does not send enrollment email or SMS.
+
+### Private application-document storage
+
+Use `DOCUMENT_STORAGE_PROVIDER=local` for local development. Production defaults to `s3` and rejects local filesystem storage. Configure `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and optionally `S3_ENDPOINT` / `S3_SESSION_TOKEN`. The endpoint must use HTTPS in production and the bucket must remain private. Configure bucket-side encryption, lifecycle and recovery policies separately. The API uses AWS Signature Version 4 and does not expose object URLs.
+
+Run `npm run verify:storage` to exercise the S3-compatible adapter against a local HTTP test server.

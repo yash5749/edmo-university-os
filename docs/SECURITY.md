@@ -51,3 +51,9 @@ FERPA, CAN-SPAM, TCPA and other obligations depend on the institution, data, com
 ## Demo data
 
 Use fictional names and synthetic academic records only. Never upload real student transcripts, passports, immigration documents, financial-aid records or other education records to this repository or its demo environment.
+
+## Private document storage provider
+
+Local development and CI use the filesystem adapter. Production defaults to the S3-compatible adapter and refuses to use the local filesystem. Configure a private, non-public bucket, HTTPS endpoint, restricted credentials with only the required object read/write/delete permissions, and a region. The API signs each object request with AWS Signature Version 4; raw object URLs are not returned to browsers. For AWS, prefer short-lived credentials supplied by the deployment secret/identity mechanism. S3-compatible providers can use `S3_ENDPOINT`.
+
+The adapter does not configure bucket policy, server-side encryption, lifecycle retention, versioning or replication. Those must be configured and verified at the storage account before production use.
