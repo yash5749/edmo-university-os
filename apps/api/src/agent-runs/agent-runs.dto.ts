@@ -6,6 +6,10 @@ export class CreateAgentRunDto {
   objective!: string;
 
   @IsOptional()
+  @IsIn(['MARKETING_RESEARCH', 'ADMISSIONS_REVIEW'])
+  workflowType?: 'MARKETING_RESEARCH' | 'ADMISSIONS_REVIEW';
+
+  @IsOptional()
   @IsIn(['SUPERVISED'])
   autonomyLevel?: 'SUPERVISED';
 }
