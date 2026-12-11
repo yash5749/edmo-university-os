@@ -64,26 +64,13 @@ services:
           type: keyvalue
           name: edmo-cache
           property: connectionString
+      # Deploy safely without external credentials; live agents reject mock mode.
+      # Configure AI_PROVIDER and real provider credentials after the preview is Live.
       - key: AI_PROVIDER
-        value: openai-compatible
-      - key: AI_API_KEY
-        sync: false
-      - key: AI_MODEL
-        sync: false
-      - key: TAVILY_API_KEY
-        sync: false
+        value: mock
+      # Keep document storage private; add S3 credentials before testing uploads.
       - key: DOCUMENT_STORAGE_PROVIDER
         value: s3
-      - key: S3_ENDPOINT
-        sync: false
-      - key: S3_REGION
-        sync: false
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
 
   - type: keyvalue
     name: edmo-cache
