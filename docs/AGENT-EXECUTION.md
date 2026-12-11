@@ -2,11 +2,14 @@
 
 **Implemented workflows:** Marketing Research Copilot and Admissions Review Copilot  
 **Runtime:** NestJS API + BullMQ + LangGraph.js + PostgreSQL checkpointing  
-**External research:** Tavily Search API (marketing workflow only)
+**External research:** Tavily Search API (marketing workflow only)  
+**Status date:** 12 December 2026
 
 ## 1. Scope
 
 EDMO contains two task-specific, supervised agent workflows.
+
+**Terminology:** “Marketing Research Copilot” and “Admissions Review Copilot” are product/workspace names. Both workflows persist `AgentRun.autonomyLevel = SUPERVISED`; “Copilot” in the UI name is not a separate autonomy mode. The API rejects any autonomy level other than `SUPERVISED`.
 
 ### Marketing Research Copilot
 
@@ -143,7 +146,68 @@ The admissions verifier creates synthetic test applications and checks queue sel
 
 These verifiers use deterministic fixtures. A separate run with configured credentials is required to validate live vendor connectivity and output quality.
 
-## 9. Known limitations
+## 9. Live validation walkthrough
+
+The CI verifiers use deterministic test doubles. They prove the graph, tool-audit, checkpoint, approval and domain-write paths under controlled fixtures; they do not call a live LLM or Tavily. Use this runbook to validate the actual configured providers.
+
+### Prerequisites
+
+1. Use a disposable local database and fictional Northstar data only. Do not use real student records or production credentials.
+2. Copy `.env.example` to the repository-root `.env`, start PostgreSQL and Redis, then migrate and seed:
+   
+   ~~~bash
+   docker compose up -d postgres redis
+   npm run db:generate
+   npm run db:migrate:deploy
+   npm run db:seed
+   ~~~
+
+3. Configure the worker's live model provider in the root `.env`:
+   
+   ~~~env
+   AI_PROVIDER=openai-compatible
+   AI_API_KEY=your_model_api_key
+   AI_MODEL=your_supported_chat_model
+   AI_BASE_URL=https://api.openai.com/v1
+   ~~~
+
+   `AI_BASE_URL` is optional when using the default OpenAI endpoint. The configured model endpoint must support chat completions and JSON response mode. Keep credentials out of source control.
+4. Add `TAVILY_API_KEY` for Marketing Research Copilot only. Admissions uses internal institution data and does not call Tavily.
+5. Start the application with `npm run dev`. The worker loads the repository-root `.env`; restart the worker after changing provider settings.
+
+### Marketing Research Copilot acceptance run
+
+1. Open `/marketing` and select the Northstar **Marketing Manager** membership (or Institution Admin).
+2. Submit an objective such as: “Research Fall 2027 undergraduate Computer Science recruitment positioning in the US and prepare a source-backed, consent-aware email campaign draft for the existing Fall 2027 CS prospect segment. Do not invent rankings, tuition, outcomes or deadlines.”
+3. Inspect the run history and task timeline. A valid live run should show the internal programme/cycle reads, aggregate audience analysis, initial Tavily searches, evidence reflection and proposal synthesis. Reflection can request up to two follow-up searches.
+4. Inspect every cited finding. Each cited URL must be one returned by the search tool; the URL allow-list check is not independent fact-checking. Confirm that the source actually supports the associated claim and that the strategy does not invent university facts.
+5. When the run reaches `WAITING_FOR_APPROVAL`, switch to a different authorized user. For example, if the Marketing Manager started it, switch to Northstar Admin. The requester cannot approve their own run.
+6. Approve the proposal. Verify that a Campaign and its primary CampaignMessage are created with `DRAFT` status. No email is sent or scheduled. Reject a separate test proposal to verify that no campaign draft is written.
+
+The seeded prerequisites include active programmes, an open Fall 2027 cycle and the `CS_FALL_2027_INTERESTED` audience segment. Live marketing runs also need a functioning Tavily account and at least one usable result for the generated search queries.
+
+### Admissions Review Copilot acceptance run
+
+1. Open `/admissions` and select the Northstar **Admissions Officer** membership as the requester.
+2. Use the seeded application `NSU-2027-0001`, which is created with a queued review and an empty reviewer summary. The default Copilot objective already references this application.
+3. Start the run. Inspect the selected application, task timeline, deterministic readiness classification and advisory briefing. The model should only receive the sanitized packet described above—not names, contact details, filenames, document bytes or extracted personal values.
+4. When the run reaches `WAITING_FOR_APPROVAL`, switch to a different authorized user, such as the Admissions Reviewer or Northstar Admin. Approve the briefing.
+5. Verify that only the active `ApplicationReview.reviewerSummary` is populated. The application status, checklist items, document status and admission decisions must remain unchanged. Reject a separate test run and verify its reviewer summary is not written.
+
+**Repeatability:** after an approved Admissions run, the seeded review has a non-empty `reviewerSummary` and is intentionally excluded from later review-queue selection. Do not expect repeated runs against the same seeded review to work. Use a fresh disposable database/seed or create a new synthetic application with an eligible active review and an empty summary. Re-running the seed is idempotent; it does not erase an existing saved reviewer summary.
+
+### Verification commands and acceptance criteria
+
+Run the deterministic integration verifiers against the seeded local database:
+
+~~~bash
+npm run verify:agent-run --workspace @edmo/worker
+npm run verify:admissions-agent --workspace @edmo/worker
+~~~
+
+For a live acceptance, record the run IDs, provider/model used, source URLs, approval/rejection reviewer, resulting domain records and any observed failure. A successful CI run is not a substitute for this live check. A live check is not a production security or quality certification.
+
+## 10. Known limitations
 
 - Two supervised, task-specific workflows; not separate autonomous agents for every university department.
 - Marketing has one bounded follow-up research pass with at most two extra queries.
@@ -152,5 +216,5 @@ These verifiers use deterministic fixtures. A separate run with configured crede
 - The prototype does not independently verify external source claims or university policy.
 - No live email/SMS/social delivery, campaign scheduling, ad-account integration, ad spend or campaign attribution provider.
 - No payment, scholarship or admissions-decision tool.
-- No production job observability/replay console, per-tenant concurrency policy, research evaluation suite or load evaluation.
+- No production job observability/replay console, per-tenant concurrency policy, research evaluation suite or load evaluation. Model token usage/request IDs are returned by the provider adapter but are not persisted as a complete per-model-call trace; no live output-quality benchmark or prompt-injection evaluation suite is currently delivered. There is no agent-run cancellation or operator retry endpoint/UI.
 - No arbitrary browser, URL fetch, SQL, shell or generic tool execution.
