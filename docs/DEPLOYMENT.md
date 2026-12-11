@@ -14,7 +14,7 @@ The repository-root `render.yaml` provisions a low-cost preview in the Singapore
 | `edmo-database` | Free PostgreSQL | Persistent domain and LangGraph checkpoint data (temporary free plan) |
 | `edmo-cache` | Free Key Value | Redis-compatible BullMQ transport |
 
-The browser calls same-origin `/api/*` routes on the web service; Next.js proxies those requests to the core service's private `hostport`. This keeps the staff session cookie on the web origin. The `edmo-core` web service also has a public Render subdomain because disabling an `onrender.com` subdomain requires a custom domain; direct API access is therefore possible, but staff routes still require the server-side session and CORS is restricted to the web origin.
+The browser calls same-origin `/api/*` routes on the web service; Next.js proxies those requests server-to-server over HTTPS to the core service's public Render hostname, supplied through `API_PUBLIC_HOST`. This keeps the staff session cookie on the web origin. This public HTTPS hop is intentional: Render Free web services can send private-network traffic to datastores and paid services, but cannot receive private-network traffic from another service. The `edmo-core` web service also has a public Render subdomain; staff routes still require the server-side session and CORS is restricted to the web origin.
 
 The API and worker are co-located only to keep the first preview on free compute. `scripts/start-api-worker.mjs` starts both processes, applies migrations, verifies the Northstar fixture, seeds it only when missing/incomplete, and stops both processes together. Move the worker to a dedicated paid Render Background Worker before sustained usage or production.
 
@@ -26,7 +26,7 @@ The API and worker are co-located only to keep the first preview on free compute
 4. Render will request values for the Blueprint variables marked `sync: false` during initial Blueprint creation. Configure the provider and object-storage credentials listed below. Render does not prompt again for newly added `sync: false` variables on later Blueprint syncs; add those manually in the service settings. Do not paste secrets into GitHub, this document, issue comments or application logs.
 5. Apply the Blueprint and wait for both web services to report Live/Healthy. The core service deploy runs migrations and verifies the synthetic seed before starting the API and worker.
 
-The default web URL is expected to be `https://edmo-web.onrender.com`. The core service's `WEB_ORIGIN` is derived from the web service's `RENDER_EXTERNAL_HOSTNAME`; if you attach a custom web domain, update `WEB_ORIGIN` manually to that exact HTTPS origin. If you rename the core service, sync the Blueprint so `API_INTERNAL_HOST` refreshes. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
+The default web URL is expected to be `https://edmo-web.onrender.com`. The core service's `WEB_ORIGIN` is derived from the web service's `RENDER_EXTERNAL_HOSTNAME`; if you attach a custom web domain, update `WEB_ORIGIN` manually to that exact HTTPS origin. If you rename the core service, sync the Blueprint so `API_PUBLIC_HOST` refreshes. The core API's own `onrender.com` subdomain remains reachable directly; staff API routes still enforce session authorization.
 
 ## 3. Required environment values
 
@@ -113,7 +113,7 @@ This Blueprint is intentionally inexpensive, but it is not a stable production t
 
 Render documents these limits in its [free instance guidance](https://render.com/docs/free), [Postgres guidance](https://render.com/docs/postgresql), [Key Value guidance](https://render.com/docs/key-value) and [Blueprint reference](https://render.com/docs/blueprint-spec).
 
-For a sustained environment, use paid always-on web services, a dedicated paid Background Worker, a non-expiring paid Postgres instance with backups, and a persistent Key Value plan. Set the worker and API to the same managed `REDIS_URL`; keep the web/API private networking arrangement. Review costs in Render before upgrading.
+For a sustained environment, use paid always-on web services, a dedicated paid Background Worker, a non-expiring paid Postgres instance with backups, and a persistent Key Value plan. Set the worker and API to the same managed `REDIS_URL`. If you upgrade both web services to plans that support receiving private-network traffic, you can change the Next.js proxy to the core service's private `hostport`; the current free preview intentionally uses the public core hostname. Review costs in Render before upgrading.
 
 ## 7. Data and security boundary
 
