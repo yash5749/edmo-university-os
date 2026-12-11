@@ -64,25 +64,28 @@ EDMO explores a unified workflow model where:
 ### 5.2 Agent operations
 
 **Requirement**
-- Convert a natural-language marketing objective into a structured research plan.
-- Research external US higher-education market and competitor positioning.
-- Read university programme/admission data and analyse the institution's existing audience.
+- Convert marketing and admissions staff objectives into structured, department-specific plans.
+- Research external US higher-education market and competitor positioning for marketing.
+- Read university programme/admission data and analyse the institution's existing marketing audience.
 - Observe tool results and request bounded follow-up research when evidence coverage is insufficient.
-- Synthesize source-backed strategy and campaign/email drafts.
+- Synthesize source-backed marketing strategy and campaign/email drafts.
+- Inspect admissions review queues and privacy-filtered application evidence metadata.
+- Prepare advisory evidence-completeness briefings without making admission decisions.
 - Restrict execution to approved tools, persist state, and pause writes for an independent reviewer.
 
 **Delivered**
-- One supervised research-driven marketing workflow using LangGraph.js, PostgreSQL checkpoints and BullMQ dispatch.
-- Live OpenAI-compatible LLM adapter for planning, evidence reflection and campaign synthesis; mock mode is rejected for live agent runs.
-- Tavily-backed external search plus institution-scoped programme, admission-cycle and aggregate audience tools.
-- Bounded reflection with at most two follow-up queries, source URL validation and persisted research evidence.
-- AI Marketing Copilot prompt, execution timeline, cited findings, strategy/email proposal and approval controls in the Marketing workspace.
-- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records.
-- Independent requester/reviewer enforcement and atomic creation of campaign + email message as DRAFT after approval.
+- Two workflow-specific supervised LangGraph graphs selected by persisted AgentRun.workflowType: MARKETING_RESEARCH and ADMISSIONS_REVIEW.
+- Live OpenAI-compatible LLM adapter for planning and synthesis; mock mode is rejected for live agent runs.
+- Marketing: Tavily-backed external search, institution-scoped programme/admission-cycle reads, aggregate audience/consent analysis, bounded evidence reflection, source-backed findings and campaign/email draft proposal.
+- Admissions: review-queue selection, privacy-filtered application packet reads, deterministic evidence-readiness classification and advisory reviewer briefing.
+- Marketing and Admissions Copilot prompt interfaces, execution timelines, persistent run history, proposal display and approval controls in their respective workspaces.
+- Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records, BullMQ start/resume jobs and PostgreSQL graph checkpoints.
+- Workflow-specific role validation and independent requester/reviewer enforcement.
+- Marketing approval atomically creates campaign + email message as DRAFT. Admissions approval saves reviewerSummary only; checklist, application status and decision records remain unchanged.
 
 **Open requirements**
-- Broad orchestration across all university departments, separate deployed agents for every conceptual domain, tool-policy administration and production operational controls.
-- Live provider credentials and external account setup are required to run market research; CI verifies the graph with deterministic fixtures rather than live vendor calls.
+- Broad orchestration across every university department, more specialized domain workflows, tool-policy administration and production operational controls.
+- Marketing live research requires AI provider and Tavily credentials; admissions live briefings require an AI provider. CI verifies both graphs with deterministic fixtures rather than live vendor calls.
 
 ### 5.3 Marketing operations
 
