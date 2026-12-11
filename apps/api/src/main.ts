@@ -9,10 +9,15 @@ dotenv.config({ path: resolve(process.cwd(), '../../.env') });
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   app.setGlobalPrefix('api');
+  const configuredWebOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+  const webOrigin = configuredWebOrigin.includes('://')
+    ? configuredWebOrigin
+    : 'https://' + configuredWebOrigin;
   app.enableCors({
-    origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+    origin: webOrigin,
     credentials: true,
   });
   app.useGlobalPipes(
@@ -23,7 +28,7 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  const port = Number(process.env.API_PORT ?? 4000);
+  const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
   await app.listen(port, '0.0.0.0');
   console.info('EDMO API listening on http://localhost:' + port + '/api');
 }

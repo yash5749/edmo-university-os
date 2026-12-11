@@ -1,0 +1,102 @@
+# Render preview deployment for the fictional Northstar University demo.
+#
+# This is a low-cost preview topology:
+# - Next.js web service.
+# - API and BullMQ worker co-located in one web service.
+# - Free PostgreSQL and Key Value datastores.
+#
+# Free services spin down and free Postgres expires after 30 days.
+# Upgrade the core service to a paid web service and split the worker into a
+# dedicated paid background worker before any sustained or production use.
+services:
+  - type: web
+    name: edmo-web
+    runtime: node
+    region: singapore
+    plan: free
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build:runtime-packages && npm --workspace @edmo/web run build
+    startCommand: npm --workspace @edmo/web run start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: NEXT_PUBLIC_API_URL
+        value: /api
+      - key: API_PUBLIC_HOST
+        fromService:
+          name: edmo-core
+          type: web
+          envVarKey: PUBLIC_HOSTNAME
+      - key: PUBLIC_HOSTNAME
+        fromService:
+          name: edmo-web
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+
+  - type: web
+    name: edmo-core
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build:runtime-packages && npm run build --workspace @edmo/api && npm run build --workspace @edmo/worker
+    startCommand: node scripts/start-api-worker.mjs
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: WORKER_ENABLED
+        value: "true"
+      - key: WEB_ORIGIN
+        fromService:
+          name: edmo-web
+          type: web
+          envVarKey: PUBLIC_HOSTNAME
+      - key: PUBLIC_HOSTNAME
+        fromService:
+          name: edmo-core
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+      - key: EDMO_DEMO_MODE
+        value: "true"
+      - key: DEMO_STAFF_PASSWORD
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: edmo-database
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: edmo-cache
+          property: connectionString
+      # Deploy safely without external credentials; live agents reject mock mode.
+      # Configure AI_PROVIDER and real provider credentials after the preview is Live.
+      - key: AI_PROVIDER
+        value: mock
+      # Keep document storage private; add S3 credentials before testing uploads.
+      - key: DOCUMENT_STORAGE_PROVIDER
+        value: s3
+
+  - type: keyvalue
+    name: edmo-cache
+    region: singapore
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: edmo-database
+    region: singapore
+    plan: free
+    postgresMajorVersion: "17"
+    databaseName: edmo_university_os
+    user: edmo

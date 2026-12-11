@@ -10,6 +10,7 @@ import type { OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import {
   AGENT_RUN_QUEUE_NAME,
+  createRedisConnectionOptions,
   type AgentQueueJob,
   type AgentWorkflowType,
   type CreateAgentRunInput,
@@ -29,12 +30,7 @@ export class AgentRunsService implements OnModuleDestroy {
 
   constructor(private readonly prisma: PrismaService) {
     this.queue = new Queue<AgentQueueJob>(AGENT_RUN_QUEUE_NAME, {
-      connection: {
-        host: process.env.REDIS_HOST ?? 'localhost',
-        port: Number(process.env.REDIS_PORT ?? 6379),
-        ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
-        maxRetriesPerRequest: null,
-      },
+      connection: createRedisConnectionOptions(),
       defaultJobOptions: {
         attempts: 3,
         backoff: { type: 'exponential', delay: 3000 },

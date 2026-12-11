@@ -4,7 +4,7 @@ import { Queue, Worker } from 'bullmq';
 import { Command } from '@langchain/langgraph';
 import { PostgresSaver } from '@langchain/langgraph-checkpoint-postgres';
 import { createAiProviderFromEnv } from '@edmo/ai-provider';
-import { AGENT_RUN_QUEUE_NAME, ENROLLMENT_REMINDER_QUEUE_NAME, type AgentQueueJob } from '@edmo/shared';
+import { AGENT_RUN_QUEUE_NAME, ENROLLMENT_REMINDER_QUEUE_NAME, createRedisConnectionOptions, type AgentQueueJob } from '@edmo/shared';
 import { createPrismaAdapter, PrismaClient } from '@edmo/database';
 import { createAgentRunGraph } from './agent-run/graph.js';
 import { createAdmissionsAgentRunGraph } from './agent-run/admissions-graph.js';
@@ -33,12 +33,7 @@ async function bootstrap(): Promise<void> {
     checkpointer,
   });
   const admissionsGraph = createAdmissionsAgentRunGraph({ prisma, aiProvider, checkpointer });
-  const connection = {
-    host: process.env.REDIS_HOST ?? 'localhost',
-    port: Number(process.env.REDIS_PORT ?? 6379),
-    ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
-    maxRetriesPerRequest: null,
-  };
+  const connection = createRedisConnectionOptions();
 
   await refreshEnrollmentReminders(prisma);
   const reminderQueue = new Queue(ENROLLMENT_REMINDER_QUEUE_NAME, { connection });

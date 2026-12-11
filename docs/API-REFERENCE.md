@@ -36,7 +36,7 @@ Student conversations are not staff sessions:
 | Method | Route | Purpose | Access |
 |---|---|---|---|
 | GET | /api/health | Process liveness/status | Public |
-| GET | /api/health/ready | Readiness check including PostgreSQL | Public |
+| GET | /api/health/ready | Readiness check including PostgreSQL and Redis/BullMQ transport | Public |
 
 ## 3. Staff authentication
 

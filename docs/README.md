@@ -13,6 +13,7 @@ This directory documents the **delivered prototype**, its intended product conte
 | [Data Model](DATA-MODEL.md) | Tenant, academic, marketing, engagement, admissions, enrollment and agent entities |
 | [API Reference](API-REFERENCE.md) | Implemented HTTP routes, access context and route-level behavior |
 | [Development Plan](DEVELOPMENT-PLAN.md) | Eight milestone delivery record and CI verification coverage |
+| [Deployment](DEPLOYMENT.md) | Render preview topology, deployment configuration, secrets and live smoke/agent acceptance tests |
 
 ## Product and control documents
 

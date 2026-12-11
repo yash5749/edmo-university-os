@@ -36,6 +36,12 @@ jobs:
           node-version: 24
       - name: Install dependencies from committed lockfile
         run: npm ci --no-audit --no-fund
+      - name: Validate Render Blueprint and deployment script syntax
+        run: |
+          ruby -e "require 'yaml'; YAML.load_file('render.yaml', aliases: true)"
+          node --check scripts/start-api-worker.mjs
+          node --check scripts/verify-preview-baseline.mjs
+          node --check scripts/smoke-test-deployment.mjs
       - name: Validate and generate Prisma Client
         run: |
           npm run db:validate
@@ -50,10 +56,14 @@ jobs:
         run: npm run db:verify-seed
       - name: Build runtime workspaces for agent integration test
         run: npm run build:runtime-packages
+      - name: Verify non-destructive preview baseline
+        run: npm run db:verify-preview-baseline
       - name: Verify staff authentication and session revocation
         run: npm run verify:auth
       - name: Verify private document S3 storage adapter
         run: npm run verify:storage
+      - name: Verify managed Redis connection configuration
+        run: npm run verify:redis-config
       - name: Verify supervised agent workflow
         run: npm run verify:agent-run --workspace @edmo/worker
       - name: Verify supervised admissions copilot workflow

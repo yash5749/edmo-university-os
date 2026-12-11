@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "verify:agent-run": "tsx src/agent-run/verify-workflow.ts",
     "verify:admissions-agent": "tsx src/agent-run/verify-admissions.ts",
-    "verify:enrollment-reminders": "tsx src/enrollment-reminders/verify-workflow.ts"
+    "verify:enrollment-reminders": "tsx src/enrollment-reminders/verify-workflow.ts",
+    "verify:redis-config": "tsx src/verify-redis-config.ts"
   },
   "dependencies": {
     "@edmo/ai-provider": "0.1.0",
