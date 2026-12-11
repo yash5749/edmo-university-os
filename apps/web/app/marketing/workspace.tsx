@@ -499,6 +499,9 @@ export default function MarketingWorkspace() {
               <p>Manage prospects, build audiences and run approved campaigns with consent controls.</p>
             </div>
             <div className="mk-title-actions">
+              <button className="mk-small-button" type="button" onClick={() => setTab('campaigns')}>
+                <Sparkles size={14}/> Open AI Copilot
+              </button>
               <span className="mk-staff-chip">{selectedMember ? initials(selectedMember.user.displayName) : '—'}</span>
               <div><strong>{selectedMember?.user.displayName ?? 'Loading staff'}</strong><small>{prettyStatus(selectedMember?.role ?? 'DEMO')}</small></div>
             </div>
