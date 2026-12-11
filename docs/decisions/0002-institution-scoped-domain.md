@@ -18,4 +18,4 @@
 
 ## Consequences
 
-The API must authorize institution context for every request in addition to relying on database constraints. Composite keys prevent cross-institution references. The historical application checklist remains stable if program requirements change. AI agents will access these entities through validated domain services, not unrestricted SQL.
+The API must authorize institution context for every request in addition to relying on database constraints. Composite keys prevent cross-institution references. The historical application checklist remains stable if program requirements change. The current agent workers access tenant-owned records through fixed tool adapters that validate inputs and include institution scope in Prisma queries; the model cannot generate SQL or access the database directly. This is a worker-side tool boundary, not a call into NestJS domain services.
