@@ -1279,3 +1279,34 @@ label { color: #526075; font-size: 12px; font-weight: 600; }
     flex-direction: column;
   }
 }
+
+
+/* Normalize legacy inline text nodes too (several old workspaces styled spans
+   and strong elements directly at 7–9px). Preserve data-viz numerals. */
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(span, strong, b, em) {
+  font-size: max(12px, .9em);
+  line-height: 1.45;
+}
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(.metric-value-row strong, .mk-stat strong, .ad-stat-grid strong, .en-stat-grid article strong, .home-funnel-total strong) {
+  font-size: 29px !important;
+  line-height: 1.05;
+}
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(.ad-status, .en-status, .mk-status, .mk-pill, .mk-count, .ad-chip, .ad-title-tag, .en-chip, .en-alert-count, .se-staff-tag, .se-staff-count) {
+  font-size: 11px !important;
+}
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(.ad-kicker, .en-kicker, .mk-eyebrow, .se-kicker, .eyebrow) {
+  color: #586da9 !important;
+  font-size: 11px !important;
+  font-weight: 750;
+  letter-spacing: .1em;
+}
+.edmo-workspace-route-content :is(.home-shell, .mk-shell, .ad-shell, .en-shell, .se-staff-shell)
+  :is(.ad-panel-head h2, .en-panel-head h2, .mk-panel-head h2, .se-staff-panel-head h2, .home-section-heading h2) {
+  color: #263449 !important;
+  font-size: 15px !important;
+  font-weight: 680;
+}
