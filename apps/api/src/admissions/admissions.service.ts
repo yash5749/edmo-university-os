@@ -396,10 +396,10 @@ export class AdmissionsService {
     if (!['DRAFT', 'AWAITING_DOCUMENTS', 'READY_FOR_REVIEW'].includes(application.status)) {
       throw new ConflictException('Application cannot be submitted from its current status.');
     }
-    const missing = application.checklistItems.filter((item) =>
-      item.isRequired && (item.status === 'MISSING' || item.status === 'REJECTED' || !item.receivedDocumentId),
+    const incomplete = application.checklistItems.filter((item) =>
+      item.isRequired && !['VERIFIED', 'WAIVED'].includes(item.status),
     );
-    const nextStatus = missing.length ? 'AWAITING_DOCUMENTS' : 'READY_FOR_REVIEW';
+    const nextStatus = incomplete.length ? 'AWAITING_DOCUMENTS' : 'READY_FOR_REVIEW';
     const updated = await this.prisma.application.update({
       where: { id: application.id },
       data: { status: nextStatus, submittedAt: application.submittedAt ?? new Date() },
@@ -448,10 +448,10 @@ export class AdmissionsService {
       this.prisma.applicationChecklistItem.findMany({ where: { institutionId, applicationId } }),
     ]);
     if (!application || !['DRAFT', 'SUBMITTED', 'AWAITING_DOCUMENTS', 'READY_FOR_REVIEW'].includes(application.status)) return;
-    const missing = items.some((item) =>
-      item.isRequired && (item.status === 'MISSING' || item.status === 'REJECTED' || !item.receivedDocumentId),
+    const incomplete = items.some((item) =>
+      item.isRequired && !['VERIFIED', 'WAIVED'].includes(item.status),
     );
-    const status = missing ? 'AWAITING_DOCUMENTS' : 'READY_FOR_REVIEW';
+    const status = incomplete ? 'AWAITING_DOCUMENTS' : 'READY_FOR_REVIEW';
     await this.prisma.application.updateMany({ where: { institutionId, id: applicationId }, data: { status } });
   }
 
@@ -751,6 +751,12 @@ export class AdmissionsService {
         verifiedAt: ['VERIFIED', 'WAIVED', 'REJECTED'].includes(input.status) ? new Date() : null,
       },
     });
+    if (input.status === 'REJECTED' && item.receivedDocumentId) {
+      await this.prisma.applicationDocument.updateMany({
+        where: { institutionId, id: item.receivedDocumentId, applicationId },
+        data: { status: 'REJECTED' },
+      });
+    }
     await this.refreshApplicationDocumentReadiness(institutionId, applicationId);
     await this.prisma.interaction.create({
       data: {

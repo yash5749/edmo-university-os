@@ -13,3 +13,6 @@ coverage/
 .vscode/*
 !.vscode/extensions.json
 **/generated/prisma/
+
+# Private student application uploads
+.private-documents/
