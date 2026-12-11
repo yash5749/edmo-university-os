@@ -1047,3 +1047,33 @@ label { color: #526075; font-size: 12px; font-weight: 600; }
   .ad-stat-grid, .en-stat-grid { grid-template-columns: 1fr; }
   .ad-review-form { align-items: stretch; flex-direction: column; }
 }
+
+
+/* All workspace account selectors use the same readable field treatment. */
+.mk-role-select select,
+.ad-topbar select,
+.en-topbar select,
+.se-staff-topbar select {
+  min-height: 38px;
+  max-width: 280px;
+  padding: 8px 11px;
+  border: 1px solid #dfe4ec;
+  border-radius: 8px;
+  color: #344054;
+  background: #fff;
+  font-size: 12px;
+  box-shadow: none;
+}
+.mk-role-select, .ad-topbar label, .en-topbar label, .se-staff-topbar label {
+  color: #68768b;
+  font-size: 11px;
+}
+.ad-offering-row {
+  padding: 11px 0;
+  border-color: #edf0f4;
+  color: #59677d;
+  font-size: 11px;
+}
+.ad-offering-row strong { color: #4059a8; font-size: 11px; }
+.ad-offering-row small { color: #8792a2; font-size: 10px; }
+.ad-footer { color: #8792a2; border-color: #edf0f4; font-size: 10px; }
