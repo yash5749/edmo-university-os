@@ -64,20 +64,25 @@ EDMO explores a unified workflow model where:
 ### 5.2 Agent operations
 
 **Requirement**
-- Convert an objective into a structured plan.
-- Restrict execution to approved tools.
-- Persist execution and tool-call state.
-- Pause a write for an independent reviewer.
-- Resume or reject the proposed operation.
+- Convert a natural-language marketing objective into a structured research plan.
+- Research external US higher-education market and competitor positioning.
+- Read university programme/admission data and analyse the institution's existing audience.
+- Observe tool results and request bounded follow-up research when evidence coverage is insufficient.
+- Synthesize source-backed strategy and campaign/email drafts.
+- Restrict execution to approved tools, persist state, and pause writes for an independent reviewer.
 
 **Delivered**
-- One supervised marketing workflow using LangGraph.js, PostgreSQL checkpoints and BullMQ dispatch.
-- Two institution-scoped read tools and one approval-gated campaign draft tool.
+- One supervised research-driven marketing workflow using LangGraph.js, PostgreSQL checkpoints and BullMQ dispatch.
+- Live OpenAI-compatible LLM adapter for planning, evidence reflection and campaign synthesis; mock mode is rejected for live agent runs.
+- Tavily-backed external search plus institution-scoped programme, admission-cycle and aggregate audience tools.
+- Bounded reflection with at most two follow-up queries, source URL validation and persisted research evidence.
+- AI Marketing Copilot prompt, execution timeline, cited findings, strategy/email proposal and approval controls in the Marketing workspace.
 - Persisted AgentRun, AgentTask, AgentToolCall and AgentApprovalRequest records.
-- Independent requester/reviewer enforcement and an API approval path.
+- Independent requester/reviewer enforcement and atomic creation of campaign + email message as DRAFT after approval.
 
 **Open requirements**
-- Broad orchestration across departments, multiple specialized agent implementations, full management UI, tool-level policy administration and production operational controls.
+- Broad orchestration across all university departments, separate deployed agents for every conceptual domain, tool-policy administration and production operational controls.
+- Live provider credentials and external account setup are required to run market research; CI verifies the graph with deterministic fixtures rather than live vendor calls.
 
 ### 5.3 Marketing operations
 
@@ -154,7 +159,8 @@ EDMO explores a unified workflow model where:
 
 | Criterion | Current result |
 |---|---|
-| Supervised marketing objective pauses before a write and resumes after an independent approval | Implemented and CI-verified |
+| Marketing objective drives external market research, observes evidence, requests bounded follow-up and synthesizes a cited proposal | Implemented and CI-verified with deterministic provider/search fixtures; live calls require credentials |
+| Supervised marketing proposal pauses before a write and resumes after an independent approval, creating campaign and email DRAFT records | Implemented and CI-verified |
 | Approved campaign can be simulated and event metrics reconcile to stored data | Implemented and CI-verified |
 | Student can ask a question and receive a validated source citation or uncertainty fallback | Implemented and CI-verified |
 | Student inquiry can be captured and routed to a counselor queue | Implemented and CI-verified |
