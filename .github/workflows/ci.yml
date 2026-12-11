@@ -36,6 +36,12 @@ jobs:
           node-version: 24
       - name: Install dependencies from committed lockfile
         run: npm ci --no-audit --no-fund
+      - name: Validate Render Blueprint and deployment script syntax
+        run: |
+          ruby -e "require 'yaml'; YAML.load_file('render.yaml', aliases: true)"
+          node --check scripts/start-api-worker.mjs
+          node --check scripts/verify-preview-baseline.mjs
+          node --check scripts/smoke-test-deployment.mjs
       - name: Validate and generate Prisma Client
         run: |
           npm run db:validate
