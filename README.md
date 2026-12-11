@@ -107,6 +107,10 @@ Runtime requirements are Node.js >=24.11.0 and npm >=10.0.0.
 └── docker-compose.yml          # Local PostgreSQL and Redis only
 ~~~
 
+## Deploy a synthetic preview on Render
+
+The repository includes a Render Blueprint. See [Render Preview Deployment and Acceptance](docs/DEPLOYMENT.md) for its free-tier topology, required secrets, live-provider setup and post-deploy smoke test. This is a temporary synthetic-data preview, not a production environment.
+
 ## Run locally
 
 ### 1. Configure the environment
@@ -181,8 +185,22 @@ The root development command first builds the runtime packages, then starts the 
 | npm run verify:enrollment-reminders --workspace @edmo/worker | Verify reminder classification and idempotency |
 | npm run verify:auth | Verify staff login/session behavior |
 | npm run verify:storage | Verify private storage adapter behavior, including S3-compatible signing against a local test server |
+| npm run verify:redis-config | Verify REDIS_URL parsing, TLS, authentication and local Redis fallback |
 
-### CI
+### Deployment smoke test
+
+After deploying the Render Blueprint and setting the generated demo password, run:
+
+~~~bash
+EDMO_WEB_URL=https://edmo-web.onrender.com \\
+SMOKE_STAFF_EMAIL=admin@northstar.example \\
+SMOKE_STAFF_PASSWORD='your-generated-demo-password' \\
+node scripts/smoke-test-deployment.mjs
+~~~
+
+The script checks web routes, database/Redis readiness, unauthenticated access rejection, login cookie forwarding, authenticated agent-run access and logout/session revocation. See [Deployment](docs/DEPLOYMENT.md) for the full live-agent acceptance procedure.
+
+## CI
 
 The GitHub Actions workflow at .github/workflows/ci.yml runs npm ci, Prisma validation/client generation, migrations, two seed passes, seed verification, all workflow verifiers, type-checking and production builds. Passing CI demonstrates that these automated prototype checks pass; it does not constitute production security, provider integration, load or usability certification.
 
