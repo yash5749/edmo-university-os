@@ -297,7 +297,7 @@ export class MarketingService {
     });
   }
 
-  private normalizeSegment(input: SegmentInput) {
+  private normalizeSegment(input: Pick<SegmentInput, 'programCodes' | 'stages' | 'sources' | 'countryCodes'>) {
     const programCodes = [...new Set((input.programCodes ?? []).map((x) => x.trim().toUpperCase()).filter(Boolean))];
     if (programCodes.length > 20 || programCodes.some((x) => x.length > 40)) {
       throw new BadRequestException('Programme-code filter is invalid.');
