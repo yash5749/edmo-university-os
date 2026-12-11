@@ -7,6 +7,7 @@ import { createAiProviderFromEnv } from '@edmo/ai-provider';
 import { AGENT_RUN_QUEUE_NAME, ENROLLMENT_REMINDER_QUEUE_NAME, type AgentQueueJob } from '@edmo/shared';
 import { createPrismaAdapter, PrismaClient } from '@edmo/database';
 import { createAgentRunGraph } from './agent-run/graph.js';
+import { createMarketSearchProviderFromEnv } from './agent-run/market-search.js';
 import { refreshEnrollmentReminders } from './enrollment-reminders/refresh-reminders.js';
 
 dotenv.config({ path: resolve(process.cwd(), '../../.env') });
@@ -23,7 +24,12 @@ async function bootstrap(): Promise<void> {
   const checkpointer = PostgresSaver.fromConnString(databaseUrl);
   await prisma.$connect();
   await checkpointer.setup();
-  const graph = createAgentRunGraph({ prisma, aiProvider: createAiProviderFromEnv(), checkpointer });
+  const graph = createAgentRunGraph({
+    prisma,
+    aiProvider: createAiProviderFromEnv(),
+    marketSearch: createMarketSearchProviderFromEnv(),
+    checkpointer,
+  });
   const connection = {
     host: process.env.REDIS_HOST ?? 'localhost',
     port: Number(process.env.REDIS_PORT ?? 6379),
