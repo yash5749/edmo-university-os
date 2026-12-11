@@ -1044,7 +1044,8 @@ export class AdmissionsService {
       return created;
     });
     return record;
-  }}
+  }
+}
 
 function recordSafeId(applicationId: string, sequence: number): string {
   return applicationId + ':' + sequence;
