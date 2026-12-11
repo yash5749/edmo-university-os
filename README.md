@@ -187,3 +187,5 @@ curl -b cookies.txt -X POST http://localhost:4000/api/auth/logout
 Select a membership with `POST /api/auth/membership` and body `{"membershipId":"..." }` when the account belongs to multiple institutions. The selected membership determines tenant scope. The session cookie is HttpOnly; browser JavaScript must not read or persist its token. Local development may still use the development context endpoints and tenant headers. Those headers are rejected in production.
 
 Staff request IDs are returned in `X-Request-Id`; authenticated staff route access metadata is persisted in `audit_logs`. The demo credentials are synthetic local/test data only.
+
+The worker performs one enrollment reminder refresh at startup and schedules an hourly repeatable BullMQ job. Reminders are in-app only; the system does not send enrollment email or SMS.
