@@ -20,7 +20,7 @@ This directory documents the **delivered prototype**, its intended product conte
 |---|---|
 | [Product Requirements Document](PRD.md) | Problem framing, target users, prototype requirements and what remains open |
 | [Security and Data Handling](SECURITY.md) | Implemented security baseline, prototype-only protections and production gaps |
-| [Agent Execution](AGENT-EXECUTION.md) | The one constrained LangGraph workflow, fixed tool set and independent approval boundary |
+| [Agent Execution](AGENT-EXECUTION.md) | Research planning, external search, observation/reflection, campaign synthesis, fixed tool policy and independent approval boundary |
 | [Agent Responsibility and Authority](AGENTS.md) | Conceptual domain responsibilities versus the agent capabilities actually deployed |
 
 ## Architecture decisions
