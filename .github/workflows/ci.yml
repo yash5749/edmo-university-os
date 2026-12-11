@@ -54,6 +54,8 @@ jobs:
         run: npm run verify:agent-run --workspace @edmo/worker
       - name: Verify marketing operations workflow
         run: npm run verify:marketing
+      - name: Verify student engagement workflow
+        run: npm run verify:student-engagement
       - name: Type-check and build
         run: |
           npm run typecheck

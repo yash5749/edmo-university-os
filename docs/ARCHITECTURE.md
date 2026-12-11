@@ -37,7 +37,8 @@ Domain code depends on the `AiProvider` contract in `packages/ai-provider`, not 
 - Redis 7.4 for queues and transient coordination.
 - Object storage is introduced with document processing.
 - Marketing delivery is simulated in Milestone 4; no external email provider or live-send integration exists.
-- Vector retrieval is introduced with the student-engagement knowledge base.
+- Student-engagement retrieval uses provider/model-tagged embeddings stored as JSON with hybrid cosine and lexical ranking; this keeps the first prototype on PostgreSQL but is not intended for a large corpus.
+- Student-facing conversations use random bearer tokens stored as hashes. Student inquiries remain separate from marketing consent.
 
 ## Trust boundaries
 

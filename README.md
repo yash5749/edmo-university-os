@@ -131,3 +131,14 @@ Open the workspace at `http://localhost:3000/marketing`. The local demo uses see
 Only EMAIL is supported. Simulated delivery records synthetic SENT/DELIVERED events and never calls an email provider. Consent is re-checked immediately before each simulated delivery. An unsubscribe engagement appends a REVOKED marketing-consent record.
 
 After migrations and seed, verify the full campaign lifecycle with `npm run verify:marketing`.
+
+
+## Student engagement (Milestone 5)
+
+- Student-facing chat: `http://localhost:3000/student-chat`
+- Staff knowledge and counsellor workspace: `http://localhost:3000/student-engagement`
+- Start a chat with `POST /api/student-engagement/institutions/northstar-university/conversations`; send messages using the returned `x-student-session-token` at `/api/student-engagement/conversations/:conversationId/messages`.
+- Students can explicitly submit a counsellor inquiry. Repeated submission in one conversation is deduplicated; a new conversation reuses the normalized-email CRM prospect but creates a separate inquiry case.
+- Staff can index approved pasted text and claim/resolve counsellor escalations. URL crawling is not enabled, and the AI does not make admissions decisions.
+
+Verify the lifecycle after migrations and seeding with `npm run verify:student-engagement`.

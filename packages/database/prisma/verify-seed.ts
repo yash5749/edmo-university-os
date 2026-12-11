@@ -16,6 +16,21 @@ async function main(): Promise<void> {
   if (tenant.prospects.length !== 3) throw new Error('Expected 3 prospects.');
   if (tenant.campaigns.length !== 1) throw new Error('Expected 1 campaign.');
   if (tenant.campaigns[0].audienceMembers.length !== 2) throw new Error('Expected 2 campaign audience members.');
+  const counselor = await prisma.institutionMembership.findFirst({
+    where: { institutionId: tenant.id, role: 'COUNSELOR', status: 'ACTIVE' },
+  });
+  if (!counselor) throw new Error('Expected an active Northstar counselor membership.');
+  const knowledgeSource = await prisma.knowledgeSource.findFirst({
+    where: { institutionId: tenant.id, title: 'Northstar University admissions and programme guide', status: 'ACTIVE' },
+    include: { chunks: true },
+  });
+  if (!knowledgeSource || knowledgeSource.chunks.length < 1) throw new Error('Seeded university knowledge source is missing.');
+  const firstChunk = knowledgeSource.chunks[0];
+  if (!Array.isArray(firstChunk.embedding) || firstChunk.embedding.length < 1 ||
+      !firstChunk.embeddingProvider || !firstChunk.embeddingModel) {
+    throw new Error('Seeded knowledge vector or embedding provenance is missing.');
+  }
+
   const applications = await prisma.application.count({ where: { institutionId: tenant.id } });
   const tasks = await prisma.enrollmentTask.count({ where: { institutionId: tenant.id } });
   if (applications !== 2 || tasks !== 3) throw new Error('Application/enrollment record counts are incorrect.');

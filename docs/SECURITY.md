@@ -13,6 +13,10 @@ This repository is a prototype scaffold. It is not approved for production stude
 - Record access to sensitive records and all state-changing agent tool calls.
 - Define retention and deletion policies with the institution.
 - Use consent and channel-specific opt-out state before marketing communication.
+- Student chat sessions must use high-entropy opaque tokens; persist only token hashes.
+- Validate student-facing citations against tenant-scoped source records actually retrieved for the answer.
+- Do not use student chat responses to make admissions or financial-aid decisions.
+- Collect only inquiry details required for an explicit counsellor follow-up and define retention before production use.
 - Treat model output and retrieved documents as untrusted input.
 - Require human authorization for consequential actions.
 

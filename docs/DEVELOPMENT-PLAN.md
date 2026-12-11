@@ -53,10 +53,18 @@
 
 ## Milestone 5 — Student engagement
 
-- University knowledge ingestion.
-- Retrieval and source citations.
-- Student-facing chat endpoint/UI.
-- Inquiry capture, duplicate detection and counselor escalation.
+- Institution-scoped, versioned knowledge sources and text chunking.
+- Provider-neutral embeddings with vector provenance metadata.
+- Hybrid cosine-similarity and lexical retrieval over PostgreSQL JSON vectors.
+- Student chat sessions with hashed bearer tokens, persisted conversation history and per-session throttling.
+- Citation allow-list validation; unsupported questions fall back rather than inventing an answer.
+- Student inquiry capture with normalized-email prospect reuse and same-conversation idempotency.
+- Separate inquiry cases for returning students in new sessions.
+- Counselor escalation queue with atomic claim and role-checked resolution.
+
+**Exit criteria:** an anonymous student session is persisted without storing its raw token; the Fall 2027 deadline answer includes a valid university source citation; unsupported questions receive no citation; identical knowledge ingestion is deduplicated; repeat inquiry in one conversation reuses its case; a new conversation reuses the CRM prospect but creates a separate case; a counselor can claim and resolve that escalation.
+
+**Prototype limitations:** staff access still uses development membership headers; public chat is rate-limited per conversation in process memory; knowledge ingestion accepts pasted text and does not crawl URLs; vectors are stored as JSON and searched in application memory, suitable only for a small prototype corpus.
 
 ## Milestone 6 — Admissions operations
 
