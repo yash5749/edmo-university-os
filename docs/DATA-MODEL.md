@@ -3,7 +3,7 @@
 **Persistence:** PostgreSQL 17  
 **ORM:** Prisma 7.10  
 **Schema:** packages/database/prisma/schema.prisma  
-**Status date:** 11 December 2026
+**Status date:** 12 December 2026
 
 ## 1. Modeling principles
 
@@ -135,11 +135,12 @@ erDiagram
 
 | Model | Purpose |
 |---|---|
-| AgentRun | Objective, requester, lifecycle state and final outcome |
-| AgentTask | Planned tool-backed task and execution state |
-| AgentToolCall | Auditable tool input/output and idempotency linkage |
-| AgentApprovalRequest | Pending/approved/rejected human gate and reviewer attribution |
+| AgentRun | Objective, requester, `workflowType` (MARKETING_RESEARCH or ADMISSIONS_REVIEW), `autonomyLevel` (currently SUPERVISED only), idempotency key, plan/result JSON, lifecycle state and timestamps |
+| AgentTask | Ordered tool-backed task, registered tool name, JSON input/output, approval requirement, execution state and error/timing metadata |
+| AgentToolCall | Audited tool input/output, RUNNING/SUCCEEDED/FAILED state, idempotency key and execution timestamps |
+| AgentApprovalRequest | One approval gate per run, proposed action/payload, PENDING/APPROVED/REJECTED status, reviewer membership, reason and review timestamps |
 
+LangGraph execution checkpoints are persisted by `PostgresSaver` in PostgreSQL using the AgentRun ID as the thread ID. Those checkpoint tables are managed by LangGraph and are not separate Prisma domain models.
 ## 4. Important state and integrity rules
 
 - A user must have an active InstitutionMembership to act in an institution context.
@@ -155,7 +156,9 @@ erDiagram
 - A deposit is a tracked staff assertion with a reference, not a payment transaction.
 - Required EnrollmentTask records must be completed or waived with a reason before final enrollment confirmation.
 - Reminder refresh must not create duplicates or reopen acknowledged reminders.
-- Agent tool names are allow-listed; campaign draft writes require a persisted independent approval.
+- Agent workflow type is stored on AgentRun and selects the matching graph; only SUPERVISED autonomy is accepted by the agent-run API.
+- Agent tool names are allow-listed. Marketing campaign/email DRAFT creation and Admissions reviewer-summary writes require a persisted approval from a different authorized user.
+- The Admissions agent write is conditional on an active review with an empty reviewerSummary; it does not update application status, checklist/document state or admission decisions.
 
 ## 5. Migrations and seed data
 
